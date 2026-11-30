@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ฟอนต์: ละติน = Quicksand (ตัวมน), ไทย = Anuphan — รวมเป็น family เดียว "Vris" */
+@font-face { font-family: "Vris"; font-weight: 400; font-display: swap; src: url("/fonts/anuphan-thai-400-normal.woff2") format("woff2"); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
+@font-face { font-family: "Vris"; font-weight: 500; font-display: swap; src: url("/fonts/anuphan-thai-500-normal.woff2") format("woff2"); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
+@font-face { font-family: "Vris"; font-weight: 600; font-display: swap; src: url("/fonts/anuphan-thai-600-normal.woff2") format("woff2"); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
+@font-face { font-family: "Vris"; font-weight: 700; font-display: swap; src: url("/fonts/anuphan-thai-700-normal.woff2") format("woff2"); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
+@font-face { font-family: "Vris"; font-weight: 400; font-display: swap; src: url("/fonts/quicksand-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+20BF, U+2122, U+2190-21FF; }
+@font-face { font-family: "Vris"; font-weight: 500; font-display: swap; src: url("/fonts/quicksand-latin-500-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+20BF, U+2122, U+2190-21FF; }
+@font-face { font-family: "Vris"; font-weight: 600; font-display: swap; src: url("/fonts/quicksand-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+20BF, U+2122, U+2190-21FF; }
+@font-face { font-family: "Vris"; font-weight: 700; font-display: swap; src: url("/fonts/quicksand-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+20BF, U+2122, U+2190-21FF; }
+
+body { @apply bg-white text-ink antialiased; }
+.page-bg { background: radial-gradient(1200px 500px at 50% -120px, #eef1ff 0%, rgba(255,255,255,0) 70%), #fafbff; }
+
+.card { @apply bg-white rounded-2xl border border-line shadow-soft; }
+.card-navy { @apply rounded-3xl text-white shadow-soft; background: linear-gradient(135deg, #1c398e 0%, #142a6b 55%, #0f1f4d 100%); }
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed; }
+.btn-primary { @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700; }
+.btn-ghost { @apply btn bg-white border border-line text-ink hover:border-brand-200 hover:bg-brand-50; }
+.btn-danger { @apply btn bg-rose-600 text-white hover:bg-rose-700; }
+.input { @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-100; }
+.label { @apply block text-xs font-semibold text-muted mb-1.5; }
+.th { @apply text-left text-xs font-semibold text-muted px-4 py-3 bg-slate-50/70 border-b border-line; }
+.td { @apply px-4 py-3 border-b border-slate-100 text-sm; }
+.h-page { @apply text-2xl font-bold tracking-tight text-brand-700; }
+.seg { @apply inline-flex rounded-full border border-line bg-white p-1; }
+.seg > button { @apply rounded-full px-4 py-1.5 text-sm text-muted transition; }
+.seg > button[data-on="1"] { @apply bg-brand-600 text-white shadow-sm; }

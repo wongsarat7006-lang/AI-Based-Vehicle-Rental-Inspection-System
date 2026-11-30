@@ -1,0 +1,153 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:camera/camera.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:sensors_plus/sensors_plus.dart';
+
+import '../angle_guide.dart';
+
+/// หน้าถ่ายภาพแบบช่วยจัดตำแหน่ง (ภาพที่ 3.7)
+/// - Ghost Overlay: ซ้อนภาพก่อนเช่ามุมเดียวกันแบบโปร่งใส ให้ถ่ายซ้ำในมุม/ระยะเดิม
+/// - ถ่ายอัตโนมัติ: เมื่อมือถือนิ่ง (accelerometer) ต่อเนื่อง ~1 วินาที จะนับถอยหลังและถ่ายเอง ลดภาพเบลอจากมือสั่น
+/// การจัดตำแหน่งละเอียด (Homography) ทำที่ Backend ด้วย OpenCV อีกชั้นหนึ่ง
+class CaptureScreen extends StatefulWidget {
+  final String title;
+  final String angle;
+  final String? ghostUrl;
+  const CaptureScreen({super.key, required this.title, required this.angle, this.ghostUrl});
+
+  @override
+  State<CaptureScreen> createState() => _CaptureScreenState();
+}
+
+class _CaptureScreenState extends State<CaptureScreen> {
+  CameraController? _cam;
+  StreamSubscription? _accSub;
+  double _opacity = 0.35;
+  bool _auto = true;
+  bool _showGuide = true;
+  int _stableMs = 0;
+  DateTime _last = DateTime.now();
+  bool _taking = false;
+  String? _err;
+
+  static const _stableNeeded = 1200; // ms
+  static const _shakeThreshold = 0.35; // m/s^2 (ไม่รวมแรงโน้มถ่วง)
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+    _accSub = userAccelerometerEventStream().listen((e) {
+      final now = DateTime.now();
+      final dt = now.difference(_last).inMilliseconds;
+      _last = now;
+      final mag = sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
+      setState(() => _stableMs = mag < _shakeThreshold ? _stableMs + dt : 0);
+      if (_auto && _stableMs >= _stableNeeded && !_taking) _take();
+    });
+  }
+
+  Future<void> _init() async {
+    try {
+      final cams = await availableCameras();
+      final back = cams.firstWhere((c) => c.lensDirection == CameraLensDirection.back, orElse: () => cams.first);
+      final ctrl = CameraController(back, ResolutionPreset.high, enableAudio: false);
+      await ctrl.initialize();
+      if (!mounted) return;
+      setState(() => _cam = ctrl);
+    } catch (e) {
+      setState(() => _err = 'เปิดกล้องไม่ได้: $e');
+    }
+  }
+
+  Future<void> _take() async {
+    final c = _cam;
+    if (c == null || !c.value.isInitialized || _taking) return;
+    _taking = true;
+    try {
+      final x = await c.takePicture();
+      if (mounted) Navigator.of(context).pop(File(x.path));
+    } catch (e) {
+      setState(() => _err = e.toString());
+      _taking = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _accSub?.cancel();
+    _cam?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = (_stableMs / _stableNeeded).clamp(0.0, 1.0);
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(title: Text('ถ่ายภาพ: ${widget.title}'), backgroundColor: Colors.black, foregroundColor: Colors.white),
+      body: Column(children: [
+        Expanded(
+          child: Stack(fit: StackFit.expand, children: [
+            if (_cam != null) Center(child: CameraPreview(_cam!)),
+            if (widget.ghostUrl != null)
+              IgnorePointer(child: Opacity(opacity: _opacity, child: Image.network(widget.ghostUrl!, fit: BoxFit.contain))),
+            // กรอบนำทางรูปทรงรถของมุมนี้ กันถ่ายผิดจุด
+            if (_showGuide)
+              IgnorePointer(child: Center(child: AspectRatio(aspectRatio: 4 / 3,
+                  child: SvgPicture.string(guideSvg(widget.angle), fit: BoxFit.contain)))),
+            Positioned(
+              left: 12, right: 12, top: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
+                child: Text(guideTips[widget.angle] ?? 'จัดให้ตัวรถพอดีกับกรอบ',
+                    textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13)),
+              ),
+            ),
+            IgnorePointer(
+              child: Container(
+                margin: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  border: Border.all(color: progress >= 1 ? Colors.greenAccent : Colors.white54, width: 2),
+                  borderRadius: BorderRadius.circular(16)),
+              ),
+            ),
+            if (_err != null) Center(child: Text(_err!, style: const TextStyle(color: Colors.white))),
+            Positioned(
+              left: 0, right: 0, bottom: 12,
+              child: Center(child: Text(
+                _auto ? (progress >= 1 ? 'กำลังถ่าย…' : 'ถือให้นิ่งเพื่อถ่ายอัตโนมัติ ${(progress * 100).round()}%') : 'โหมดกดถ่ายเอง',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+            ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(children: [
+            if (widget.ghostUrl != null)
+              Row(children: [
+                const Text('ภาพอ้างอิง', style: TextStyle(color: Colors.white70)),
+                Expanded(child: Slider(value: _opacity, min: 0, max: 0.8, onChanged: (v) => setState(() => _opacity = v))),
+              ]),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              TextButton(onPressed: () => setState(() => _showGuide = !_showGuide),
+                  child: Text(_showGuide ? 'ซ่อนกรอบ' : 'แสดงกรอบ', style: const TextStyle(color: Colors.white))),
+              TextButton(onPressed: () => setState(() => _auto = !_auto),
+                  child: Text(_auto ? 'ปิดถ่ายอัตโนมัติ' : 'เปิดถ่ายอัตโนมัติ', style: const TextStyle(color: Colors.white))),
+              GestureDetector(
+                onTap: _take,
+                child: Container(width: 70, height: 70,
+                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 4), color: Colors.white24)),
+              ),
+            ]),
+          ]),
+        ),
+      ]),
+    );
+  }
+}

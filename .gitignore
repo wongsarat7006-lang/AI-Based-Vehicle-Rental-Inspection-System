@@ -1,0 +1,15 @@
+**/__pycache__/
+backend/.venv/
+backend/.env
+backend/vris.db
+backend/storage/*
+backend/models/*.pt
+web/node_modules/
+web/.next/
+web/.env.local
+web/next-env.d.ts
+web/tsconfig.tsbuildinfo
+mobile/build/
+mobile/.dart_tool/
+training/datasets/
+training/runs/

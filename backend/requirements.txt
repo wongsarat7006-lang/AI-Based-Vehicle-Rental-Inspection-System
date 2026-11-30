@@ -1,0 +1,17 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+sqlalchemy>=2.0
+python-multipart>=0.0.9
+pydantic>=2.6
+PyJWT>=2.8
+httpx>=0.27
+numpy>=1.26
+opencv-python-headless>=4.9
+reportlab>=4.1
+# AI (YOLOv8) — ติดตั้ง torch ตามเครื่อง (CPU/GPU) ก่อนถ้าต้องการ
+ultralytics>=8.2
+huggingface_hub>=0.23
+# ใช้ PostgreSQL/Supabase
+psycopg[binary]>=3.1
+# ทดสอบ
+pytest>=8
