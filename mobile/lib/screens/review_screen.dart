@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../widgets/box_image.dart';
 import '../widgets/customer_link.dart';
+import 'add_damage_screen.dart';
 import 'inspection_screen.dart';
 
 const _sevLabel = {'minor': 'เล็กน้อย', 'moderate': 'ปานกลาง', 'severe': 'รุนแรง'};
@@ -58,6 +59,28 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   Future<void> _patchComp(int cid, Map<String, dynamic> body) => _act(() => Api.patch('/api/comparisons/$cid', body));
+  Future<void> _deleteComp(int cid) => _act(() => Api.delete('/api/comparisons/$cid'));
+
+  /// เลือกมุม -> ลากกรอบบนภาพหลังคืนรถ -> บันทึกเป็นความเสียหายใหม่ (คิดราคาอัตโนมัติ)
+  Future<void> _addDamage() async {
+    final r = _r!;
+    final aligned = r['images']['aligned'] as Map;
+    final angles = (r['angles'] as List).cast<Map>().where((a) => aligned[a['code']] != null).toList();
+    final angle = await showModalBottomSheet<Map>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          const ListTile(title: Text('เลือกมุมที่พบความเสียหาย', style: TextStyle(fontWeight: FontWeight.bold))),
+          for (final a in angles) ListTile(title: Text(a['label']), onTap: () => Navigator.pop(ctx, a)),
+        ]),
+      ),
+    );
+    if (angle == null || !mounted) return;
+    final res = await Navigator.of(context).push<Map>(MaterialPageRoute(
+        builder: (_) => AddDamageScreen(title: 'ความเสียหายใหม่ · ${angle['label']}', image: aligned[angle['code']])));
+    if (res == null) return;
+    await _act(() => Api.post('/api/rentals/${widget.rentalId}/comparisons', {'angle': angle['code'], ...res}));
+  }
   Future<void> _patchAsm(int aid, Map<String, dynamic> body) => _act(() => Api.patch('/api/assessments/$aid', body));
 
   Future<void> _editCost(Map a) async {
@@ -123,6 +146,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
         child: Text(newCount > 0 ? 'พบความเสียหายใหม่ $newCount จุด' : 'ไม่พบความเสียหายใหม่',
             style: TextStyle(fontWeight: FontWeight.bold, color: newCount > 0 ? Colors.red.shade800 : Colors.green.shade800)),
       ),
+      if (r['status'] == 'post_inspected')
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            icon: const Icon(Icons.add),
+            label: const Text('เพิ่มความเสียหายที่ AI ไม่พบ'),
+            onPressed: _busy ? null : _addDamage,
+          ),
+        ),
 
       // ส่วนที่ 1–2: ภาพเปรียบเทียบ + รายการความเสียหายของแต่ละมุม
       for (final a in withFinds) _angleCard(r, a, comps.where((c) => c['angle'] == a['code']).toList(), comps),
@@ -216,7 +248,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               child: Text('#$no ${c['damage_label']}', style: const TextStyle(fontWeight: FontWeight.w600)),
             ),
             if (det != null)
-              Text('AI ${((det['confidence'] as num) * 100).round()}%'
+              Text('${det['source'] == 'staff' ? 'พนักงานเพิ่ม' : 'AI ${((det['confidence'] as num) * 100).round()}%'}'
                   '${det['width_mm'] != null ? ' · ${(det['width_mm'] as num).round()}×${(det['height_mm'] as num).round()} มม.' : ''}',
                   style: const TextStyle(fontSize: 12, color: Colors.black54)),
           ]),
@@ -268,10 +300,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: _busy || rejected ? null : () => _editCost(a),
               ),
-              TextButton(
-                onPressed: _busy ? null : () => _patchAsm(a['assessment_id'], {'status': rejected ? 'pending' : 'rejected'}),
-                child: Text(rejected ? 'คืนค่า' : 'ไม่คิดเงิน', style: TextStyle(color: rejected ? null : Colors.red)),
-              ),
+              if (det?['source'] == 'staff')
+                TextButton(
+                  onPressed: _busy ? null : () => _deleteComp(c['comparison_id']),
+                  child: const Text('ลบ', style: TextStyle(color: Colors.red)),
+                )
+              else
+                TextButton(
+                  onPressed: _busy ? null : () => _patchAsm(a['assessment_id'], {'status': rejected ? 'pending' : 'rejected'}),
+                  child: Text(rejected ? 'คืนค่า' : 'ไม่คิดเงิน', style: TextStyle(color: rejected ? null : Colors.red)),
+                ),
             ]),
           ],
         ]),

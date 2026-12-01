@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import AddDamageModal from "@/components/AddDamageModal";
 import CameraCapture from "@/components/CameraCapture";
 import AngleGuide, { GUIDE_TIPS } from "@/components/AngleGuide";
 import { Badge, BoxImage, ErrorBox, Loading, Shell } from "@/components/ui";
@@ -41,9 +42,14 @@ export default function Capture() {
   };
 
   const toggleDet = async (did: number, rejected: boolean) => {
-    await api(`/api/detections/${did}`, { method: "PATCH", json: { is_rejected: rejected } });
+    try { await api(`/api/detections/${did}`, { method: "PATCH", json: { is_rejected: rejected } }); } catch (e: any) { setErr(e.message); }
     load();
   };
+  const removeDet = async (did: number) => {
+    try { await api(`/api/detections/${did}`, { method: "DELETE" }); } catch (e: any) { setErr(e.message); }
+    load();
+  };
+  const [adding, setAdding] = useState<string | null>(null);
 
   const submit = async (draft: boolean) => {
     if (!draft) {
@@ -113,11 +119,18 @@ export default function Capture() {
                 <ul className="px-3 pt-2 text-xs">
                   {dets.map((d) => (
                     <li key={d.detection_id} className="flex items-center justify-between py-0.5">
-                      <span className={d.is_rejected ? "text-slate-400 line-through" : ""}>{d.damage_label} {d.width_mm?.toFixed(0)}×{d.height_mm?.toFixed(0)} มม.</span>
-                      <button className="text-brand-600" onClick={() => toggleDet(d.detection_id, !d.is_rejected)}>{d.is_rejected ? "คืนค่า" : "ไม่ใช่รอย"}</button>
+                      <span className={d.is_rejected ? "text-slate-400 line-through" : ""}>
+                        {d.damage_label} {d.width_mm?.toFixed(0)}×{d.height_mm?.toFixed(0)} มม.{d.source === "staff" && <span className="text-slate-400"> · เพิ่มเอง</span>}
+                      </span>
+                      {d.source === "staff"
+                        ? <button className="text-rose-600" onClick={() => removeDet(d.detection_id)}>ลบ</button>
+                        : <button className="text-brand-600" onClick={() => toggleDet(d.detection_id, !d.is_rejected)}>{d.is_rejected ? "คืนค่า" : "ไม่ใช่รอย"}</button>}
                     </li>
                   ))}
                 </ul>
+              )}
+              {phase === "pre" && im && (
+                <button className="px-3 pt-2 text-xs text-brand-600" disabled={!!busy} onClick={() => setAdding(a.code)}>+ เพิ่มรอยเดิมที่ AI ไม่พบ</button>
               )}
               <div className="p-3">
                 <button className="btn-ghost w-full" disabled={!!busy} onClick={() => setCam(a.code)}>
@@ -147,6 +160,11 @@ export default function Capture() {
       {cam && (
         <CameraCapture angle={cam} title={camAngle?.label ?? cam} onClose={() => setCam(null)} onCapture={(f) => upload(cam, f)}
           ghostUrl={phase === "post" ? r.images.pre[cam]?.url : undefined} />
+      )}
+      {adding && imgs[adding] && (
+        <AddDamageModal img={imgs[adding]} title={`เพิ่มรอยเดิม · ${r.angles.find((a: any) => a.code === adding)?.label}`}
+          onClose={() => setAdding(null)}
+          onSave={async (d) => { await api(`/api/images/${imgs[adding].image_id}/detections`, { method: "POST", json: d }); await load(); }} />
       )}
     </Shell>
   );

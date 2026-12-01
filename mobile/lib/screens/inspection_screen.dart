@@ -23,6 +23,7 @@ class _InspectionScreenState extends State<InspectionScreen> {
   String? _busy;
   String? _err;
   final _mileage = TextEditingController();
+  final _notes = TextEditingController();
   double _fuel = 100;
 
   @override
@@ -40,6 +41,8 @@ class _InspectionScreenState extends State<InspectionScreen> {
       final m = d[widget.phase == 'pre' ? 'pickup_mileage' : 'return_mileage'];
       final f = d[widget.phase == 'pre' ? 'pickup_fuel' : 'return_fuel'];
       if (_mileage.text.isEmpty && m != null) _mileage.text = '$m';
+      final n = d[widget.phase == 'pre' ? 'pickup_notes' : 'return_notes'];
+      if (_notes.text.isEmpty && n != null) _notes.text = '$n';
       if (f != null && _fuel == 100) _fuel = (f as num).toDouble();
     } catch (e) {
       if (mounted) setState(() => _err = e.toString());
@@ -49,6 +52,7 @@ class _InspectionScreenState extends State<InspectionScreen> {
   @override
   void dispose() {
     _mileage.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
@@ -91,7 +95,7 @@ class _InspectionScreenState extends State<InspectionScreen> {
       return;
     }
     setState(() { _busy = 'submit'; _err = null; });
-    final body = {'mileage': int.tryParse(_mileage.text), 'fuel': _fuel.round(), 'notes': ''};
+    final body = {'mileage': int.tryParse(_mileage.text), 'fuel': _fuel.round(), 'notes': _notes.text.trim()};
     try {
       final Widget next;
       if (widget.phase == 'pre') {
@@ -132,6 +136,10 @@ class _InspectionScreenState extends State<InspectionScreen> {
                   decoration: const InputDecoration(labelText: 'เลขไมล์ (กม.)', border: OutlineInputBorder())),
               Text('น้ำมัน/แบตเตอรี่คงเหลือ ${_fuel.round()}%'),
               Slider(value: _fuel, min: 0, max: 100, divisions: 20, onChanged: (v) => setState(() => _fuel = v)),
+              TextField(controller: _notes,
+                  decoration: const InputDecoration(labelText: 'หมายเหตุสภาพทั่วไป', hintText: 'เช่น ภายในสะอาด อุปกรณ์ครบ',
+                      border: OutlineInputBorder())),
+              const SizedBox(height: 12),
               FilledButton(
                 onPressed: _busy != null || (r['progress'][widget.phase] as int) < 8 ? null : _submit,
                 child: Text(_busy == 'submit' ? 'กำลังประมวลผล…' : widget.phase == 'pre' ? 'ยืนยันผลตรวจก่อนเช่า' : 'ประมวลผลและเปรียบเทียบด้วย AI'),

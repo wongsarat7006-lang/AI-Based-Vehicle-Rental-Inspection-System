@@ -111,6 +111,22 @@ def test_full_flow():
     assert any(x["angle"] == "left" for x in new), data["summary"]
     assert not any(x["angle"] == "front" and x["is_new_damage"] for x in data["rental"]["comparisons"]), data["summary"]
 
+    # พนักงานเพิ่มความเสียหายที่ AI พลาด -> คิดราคาอัตโนมัติ และไม่หายเมื่อกดประมวลผลซ้ำ
+    before = data["rental"]["liability"]["total_damage"]
+    r = c.post(f"/api/rentals/{rid}/comparisons", headers=H,
+               json={"angle": "rear", "damage_type": "dent", "bbox": [300, 300, 60, 60]})
+    assert r.status_code == 200, r.text
+    man = [x for x in r.json()["comparisons"] if x["post_detection"] and x["post_detection"]["source"] == "staff"]
+    assert len(man) == 1 and man[0]["is_new_damage"] and man[0]["assessment"]["estimated_cost"] > 0
+    assert r.json()["liability"]["total_damage"] > before
+    r = c.post(f"/api/rentals/{rid}/post/process", headers=H, json={"mileage": 12450, "fuel": 80})
+    man = [x for x in r.json()["rental"]["comparisons"] if x["post_detection"] and x["post_detection"]["source"] == "staff"]
+    assert len(man) == 1 and man[0]["angle"] == "rear"
+    r = c.delete(f"/api/comparisons/{man[0]['comparison_id']}", headers=H)
+    assert r.status_code == 200 and r.json()["liability"]["total_damage"] == before
+    ai_comp = r.json()["comparisons"][0]["comparison_id"]
+    assert c.delete(f"/api/comparisons/{ai_comp}", headers=H).status_code == 400
+
     r = c.post(f"/api/rentals/{rid}/post/confirm", headers=H)
     assert r.status_code == 200, r.text
     rep = r.json()["reports"]["return"]
@@ -136,6 +152,24 @@ def test_staff_can_reclassify():
     assert new
     d2 = c.patch(f"/api/comparisons/{new[0]['comparison_id']}", headers=H, json={"is_new_damage": False}).json()
     assert d2["liability"]["total_damage"] == round(d["liability"]["total_damage"] - (new[0]["assessment"]["adjusted_cost"] or new[0]["assessment"]["estimated_cost"]), 2)
+
+
+def test_admin_users_and_guards():
+    c = TestClient(app)
+    atok = c.post("/api/auth/login", json={"email": "admin@vris.local", "password": "admin1234"}).json()["access_token"]
+    A = {"Authorization": f"Bearer {atok}"}
+    body = {"name": "สมชาย", "email": "somchai@vris.local", "password": "pass1234", "role": "staff"}
+    uid = c.post("/api/users", headers=A, json=body).json()["user_id"]
+    assert c.post("/api/users", headers=A, json=body).status_code == 409          # อีเมลซ้ำ
+    assert c.post("/api/auth/login", json={"email": body["email"], "password": "pass1234"}).status_code == 200
+    assert c.patch(f"/api/users/{uid}", headers=A, json={"is_active": False}).status_code == 200
+    assert c.post("/api/auth/login", json={"email": body["email"], "password": "pass1234"}).status_code == 401
+    me = c.get("/api/auth/me", headers=A).json()["user_id"]
+    assert c.patch(f"/api/users/{me}", headers=A, json={"is_active": False}).status_code == 400
+    # สัญญาที่ปิดงานแล้วลบไม่ได้ / รถที่มีประวัติเช่าลบไม่ได้
+    assert c.delete("/api/rentals/1", headers=A).status_code == 409
+    vid = c.get("/api/rentals/1", headers=A).json()["vehicle"]["vehicle_id"]
+    assert c.delete(f"/api/vehicles/{vid}", headers=A).status_code == 409
 
 
 def test_framing_rules():

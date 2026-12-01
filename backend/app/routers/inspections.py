@@ -100,19 +100,99 @@ class DetectionIn(BaseModel):
     bbox: list[float] = Field(min_length=4, max_length=4)
 
 
-@router.post("/images/{iid}/detections")
-def add_detection(iid: int, body: DetectionIn, db: Session = Depends(get_db), _=Depends(require_staff)):
-    """พนักงานเพิ่มความเสียหายที่ AI ตรวจไม่พบ (บนภาพก่อนเช่า)"""
-    img = db.get(m.InspectionImage, iid) or _nf()
-    if body.damage_type not in DAMAGE_TYPES:
+def _clamp_bbox(bbox: list[float], img: m.InspectionImage) -> tuple[float, float, float, float]:
+    W, H = img.width or 1, img.height or 1
+    x, y, w, h = bbox
+    x, y = max(0.0, min(x, W - 1)), max(0.0, min(y, H - 1))
+    w, h = min(w, W - x), min(h, H - y)
+    if w < 4 or h < 4:
+        raise HTTPException(400, "กรอบเล็กเกินไป")
+    return x, y, w, h
+
+
+def _staff_detection(db: Session, img: m.InspectionImage, damage_type: str, bbox: list[float]) -> m.DamageDetection:
+    if damage_type not in DAMAGE_TYPES:
         raise HTTPException(400, "ประเภทไม่ถูกต้อง")
-    x, y, w, h = body.bbox
+    x, y, w, h = _clamp_bbox(bbox, img)
     wmm, hmm = severity.measure(w, h, img.width or 1)
-    d = m.DamageDetection(image_id=iid, damage_type=body.damage_type, bbox_x=x, bbox_y=y, bbox_width=w, bbox_height=h,
+    d = m.DamageDetection(image_id=img.image_id, damage_type=damage_type, bbox_x=x, bbox_y=y, bbox_width=w, bbox_height=h,
                           confidence=1.0, width_mm=wmm, height_mm=hmm, source="staff")
     db.add(d)
+    db.flush()
+    return d
+
+
+@router.post("/images/{iid}/detections")
+def add_detection(iid: int, body: DetectionIn, db: Session = Depends(get_db), _=Depends(require_staff)):
+    """พนักงานเพิ่มร่องรอยเดิมที่ AI ตรวจไม่พบ (บนภาพก่อนเช่า)"""
+    img = db.get(m.InspectionImage, iid) or _nf()
+    if img.inspection_type != "pre" or img.image_type != "original":
+        raise HTTPException(400, "เพิ่มร่องรอยเดิมได้เฉพาะภาพก่อนเช่า — ความเสียหายตอนคืนรถให้เพิ่มที่หน้าตรวจสอบผล")
+    if img.rental.status not in ("booked", "pre_inspected"):
+        raise HTTPException(409, "ส่งมอบรถแล้ว ไม่สามารถแก้ไขภาพก่อนเช่าได้")
+    d = _staff_detection(db, img, body.damage_type, body.bbox)
     db.commit()
     return ser.detection(d)
+
+
+@router.delete("/detections/{did}")
+def delete_detection(did: int, db: Session = Depends(get_db), _=Depends(require_staff)):
+    """ลบรอยที่พนักงานเพิ่มเอง (รอยจาก AI ให้ใช้การปฏิเสธแทน เพื่อเก็บสถิติ correction rate)"""
+    d = db.get(m.DamageDetection, did) or _nf()
+    if d.source != "staff":
+        raise HTTPException(400, "รอยที่ AI ตรวจพบให้ใช้ 'ไม่ใช่รอย' แทนการลบ")
+    if d.image.rental.status not in ("booked", "pre_inspected"):
+        raise HTTPException(409, "ส่งมอบรถแล้ว ไม่สามารถแก้ไขได้")
+    db.delete(d)
+    db.commit()
+    return {"ok": True}
+
+
+class ManualDamageIn(BaseModel):
+    angle: str
+    damage_type: str
+    bbox: list[float] = Field(min_length=4, max_length=4)  # พิกัดบนภาพหลังคืนรถที่จัดตำแหน่งแล้ว
+    severity: str | None = Field(default=None, pattern="^(minor|moderate|severe)$")
+
+
+@router.post("/rentals/{rid}/comparisons")
+def add_manual_damage(rid: int, body: ManualDamageIn, db: Session = Depends(get_db), _=Depends(require_staff)):
+    """พนักงานเพิ่มความเสียหายใหม่ที่ AI ตรวจไม่พบตอนคืนรถ -> คิดราคาและรวมในยอดผู้เช่าอัตโนมัติ"""
+    r = _rental(db, rid)
+    if r.status != "post_inspected":
+        raise HTTPException(409, "ต้องประมวลผลภาพคืนรถก่อน")
+    img = next((i for i in r.images if i.inspection_type == "post" and i.image_type == "aligned" and i.angle == body.angle), None)
+    if img is None:
+        raise HTTPException(404, "ไม่พบภาพหลังคืนรถของมุมนี้")
+    d = _staff_detection(db, img, body.damage_type, body.bbox)
+    sev, _ = severity.classify(d.damage_type, d.width_mm or 0, d.height_mm or 0)
+    desc = f"{DAMAGE_TYPES[d.damage_type]} {severity.describe(d.damage_type, d.width_mm or 0, d.height_mm or 0)} (พนักงานเพิ่ม)"
+    db.add(m.DamageComparison(rental_id=rid, post_detection_id=d.detection_id, is_new_damage=True,
+                              damage_type=d.damage_type, severity=body.severity or sev, description=desc, angle=body.angle))
+    db.flush()
+    pipeline.assess(db, r)
+    db.commit()
+    db.refresh(r)
+    return ser.rental_detail(db, r)
+
+
+@router.delete("/comparisons/{cid}")
+def delete_manual_damage(cid: int, db: Session = Depends(get_db), _=Depends(require_staff)):
+    """ลบรายการที่พนักงานเพิ่มเอง (รายการจาก AI ให้ใช้ 'มีอยู่เดิม' หรือ 'ไม่คิดเงิน')"""
+    c = db.get(m.DamageComparison, cid) or _nf()
+    if c.post_detection is None or c.post_detection.source != "staff":
+        raise HTTPException(400, "รายการจาก AI ลบไม่ได้ ให้เปลี่ยนเป็น 'มีอยู่เดิม' หรือ 'ไม่คิดเงิน'")
+    r = _rental(db, c.rental_id)
+    if r.status != "post_inspected":
+        raise HTTPException(409, "ปิดงานแล้ว ไม่สามารถแก้ไขได้")
+    det = c.post_detection
+    db.delete(c)
+    db.delete(det)
+    db.flush()
+    pipeline.assess(db, r)
+    db.commit()
+    db.refresh(r)
+    return ser.rental_detail(db, r)
 
 
 def _nf():

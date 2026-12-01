@@ -75,6 +75,7 @@ const NAV: Record<"admin" | "staff", { href: string; label: string; icon: string
     { href: "/admin/fleet", label: "รถและสัญญาเช่า", icon: "car" },
     { href: "/admin/pricing", label: "ราคาและประกัน", icon: "tag" },
     { href: "/admin/reports", label: "รายงาน", icon: "report" },
+    { href: "/admin/users", label: "ผู้ใช้งาน", icon: "users" },
   ],
   staff: [
     { href: "/staff", label: "งานตรวจสภาพ", icon: "scan" },

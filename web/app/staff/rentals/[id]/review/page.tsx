@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, baht, dt, SEV_CLS } from "@/lib/api";
+import AddDamageModal, { NewDamage } from "@/components/AddDamageModal";
 import CustomerLink from "@/components/CustomerLink";
 import CarDiagram from "@/components/CarDiagram";
 import { Badge, BoxImage, ErrorBox, Loading, Shell } from "@/components/ui";
@@ -25,6 +26,9 @@ export default function Review() {
   const patchComp = (cid: number, body: any) => act(() => api(`/api/comparisons/${cid}`, { method: "PATCH", json: body }));
   const patchAsm = (aid: number, body: any) => act(() => api(`/api/assessments/${aid}`, { method: "PATCH", json: body }));
   const confirm = () => act(() => api(`/api/rentals/${id}/post/confirm`, { method: "POST" }));
+  const [addAngle, setAddAngle] = useState<string | null>(null);
+  const addDamage = async (angle: string, d: NewDamage) => { setR(await api(`/api/rentals/${id}/comparisons`, { method: "POST", json: { angle, ...d } })); };
+  const removeComp = (cid: number) => act(() => api(`/api/comparisons/${cid}`, { method: "DELETE" }));
   const reprocess = () => act(() => api(`/api/rentals/${id}/post/process`, { method: "POST", json: { mileage: r.return_mileage, fuel: r.return_fuel, notes: r.return_notes } }).then((x) => x.rental));
 
   if (!r) return <Shell><ErrorBox error={err} /><Loading /></Shell>;
@@ -67,7 +71,16 @@ export default function Review() {
 
       {/* ส่วนที่ 1: ภาพเปรียบเทียบ */}
       <section className="mt-4 space-y-4">
-        <h2 className="font-semibold text-brand-700">ส่วนที่ 1 · ภาพก่อนเช่า / หลังคืนรถ (จัดตำแหน่งแล้ว)</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold text-brand-700">ส่วนที่ 1 · ภาพก่อนเช่า / หลังคืนรถ (จัดตำแหน่งแล้ว)</h2>
+          {r.status === "post_inspected" && (
+            <select className="input w-auto py-1.5 text-sm" value="" disabled={busy}
+              onChange={(e) => e.target.value && setAddAngle(e.target.value)}>
+              <option value="">+ เพิ่มความเสียหายที่ AI ไม่พบ…</option>
+              {r.angles.filter((a: any) => r.images.aligned[a.code]).map((a: any) => <option key={a.code} value={a.code}>{a.label}</option>)}
+            </select>
+          )}
+        </div>
         {anglesWithFinds.map((a: any) => {
           const pre = r.images.pre[a.code];
           const al = r.images.aligned[a.code];
@@ -120,7 +133,8 @@ export default function Review() {
               return (
                 <tr key={c.comparison_id} className={rejected ? "opacity-40" : ""}>
                   <td className="td">{labelOf(c.angle)}</td>
-                  <td className="td">{c.damage_label}<div className="text-xs text-slate-400">AI {(c.post_detection?.confidence * 100 || 0).toFixed(0)}%</div></td>
+                  <td className="td">{c.damage_label}<div className="text-xs text-slate-400">
+                    {c.post_detection?.source === "staff" ? "พนักงานเพิ่ม" : `AI ${(c.post_detection?.confidence * 100 || 0).toFixed(0)}%`}</div></td>
                   <td className="td text-xs">{c.post_detection ? `${c.post_detection.width_mm?.toFixed(0)}×${c.post_detection.height_mm?.toFixed(0)} มม.` : "-"}</td>
                   <td className="td">
                     <select className="input py-1" value={c.is_new_damage ? "new" : "old"} disabled={busy}
@@ -144,8 +158,12 @@ export default function Review() {
                     {a?.adjusted_cost != null && <div className="text-xs text-slate-400">AI เสนอ {baht(a.estimated_cost)}</div>}
                   </td>
                   <td className="td font-semibold">{a ? baht(a.customer_responsibility) : "-"}</td>
-                  <td className="td">{a && <button className="text-xs text-rose-600" disabled={busy}
-                    onClick={() => patchAsm(a.assessment_id, { status: rejected ? "pending" : "rejected" })}>{rejected ? "คืนค่า" : "ไม่คิดเงิน"}</button>}</td>
+                  <td className="td">
+                    {c.post_detection?.source === "staff"
+                      ? <button className="text-xs text-rose-600" disabled={busy || r.status !== "post_inspected"} onClick={() => removeComp(c.comparison_id)}>ลบ</button>
+                      : a && <button className="text-xs text-rose-600" disabled={busy}
+                        onClick={() => patchAsm(a.assessment_id, { status: rejected ? "pending" : "rejected" })}>{rejected ? "คืนค่า" : "ไม่คิดเงิน"}</button>}
+                  </td>
                 </tr>
               );
             })}
@@ -193,6 +211,10 @@ export default function Review() {
           )}
         </div>
       </section>
+      {addAngle && r.images.aligned[addAngle] && (
+        <AddDamageModal img={r.images.aligned[addAngle]} title={`เพิ่มความเสียหายใหม่ · ${labelOf(addAngle)}`}
+          onClose={() => setAddAngle(null)} onSave={(d) => addDamage(addAngle, d)} />
+      )}
     </Shell>
   );
 }

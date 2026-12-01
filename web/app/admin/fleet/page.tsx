@@ -57,6 +57,10 @@ function Vehicles({ vs, reload, setErr }: any) {
       setF(blank); setEdit(null); reload();
     } catch (e: any) { setErr(e.message); }
   };
+  const remove = async (v: any) => {
+    if (!window.confirm(`ลบรถ ${v.license_plate}?`)) return;
+    try { await api(`/api/vehicles/${v.vehicle_id}`, { method: "DELETE" }); reload(); } catch (e: any) { setErr(e.message); }
+  };
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="card overflow-x-auto lg:col-span-2">
@@ -67,7 +71,8 @@ function Vehicles({ vs, reload, setErr }: any) {
               <td className="td font-semibold">{v.license_plate}</td><td className="td">{v.brand} {v.model}</td>
               <td className="td">{v.year} · {v.color}</td><td className="td"><Badge status={v.status} /></td>
               <td className="td">{v.reference_images}/8</td><td className="td">{v.rental_count}</td>
-              <td className="td"><button className="text-brand-600" onClick={() => { setEdit(v.vehicle_id); setF(v); }}>แก้ไข</button></td>
+              <td className="td whitespace-nowrap text-sm"><button className="text-brand-600" onClick={() => { setEdit(v.vehicle_id); setF(v); }}>แก้ไข</button>
+                {v.rental_count === 0 && <>{" · "}<button className="text-rose-600" onClick={() => remove(v)}>ลบ</button></>}</td>
             </tr>))}</tbody>
         </table>
       </div>
@@ -99,6 +104,10 @@ function Rentals({ rs, vs, cov, reload, setErr }: any) {
       reload();
     } catch (e: any) { setErr(e.message); }
   };
+  const remove = async (r: any) => {
+    if (!window.confirm(`ลบสัญญา #${r.rental_id} (${r.vehicle.license_plate} · ${r.customer.name})? ภาพที่ถ่ายไว้จะถูกลบด้วย`)) return;
+    try { await api(`/api/rentals/${r.rental_id}`, { method: "DELETE" }); reload(); } catch (e: any) { setErr(e.message); }
+  };
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="card overflow-x-auto lg:col-span-2">
@@ -113,7 +122,8 @@ function Rentals({ rs, vs, cov, reload, setErr }: any) {
               <td className="td text-xs">{r.coverage?.name ?? "-"}</td>
               <td className="td"><Badge status={r.status} /></td>
               <td className="td text-xs"><Link className="text-brand-600" href={`/staff/rentals/${r.rental_id}/${r.status === "post_inspected" || r.status === "closed" ? "review" : "capture/pre"}`}>เปิด</Link>
-                {" · "}<a className="text-brand-600" href={r.customer_link} target="_blank">ลิงก์ลูกค้า</a></td>
+                {" · "}<a className="text-brand-600" href={r.customer_link} target="_blank">ลิงก์ลูกค้า</a>
+                {(r.status === "booked" || r.status === "pre_inspected") && <>{" · "}<button className="text-rose-600" onClick={() => remove(r)}>ลบ</button></>}</td>
             </tr>))}</tbody>
         </table>
       </div>

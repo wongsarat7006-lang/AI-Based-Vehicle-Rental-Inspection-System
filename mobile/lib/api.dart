@@ -89,6 +89,9 @@ class Api {
   static Future<dynamic> patch(String path, Map<String, dynamic> body) async =>
       _decode(await http.patch(Uri.parse('$apiUrl$path'), headers: _headers, body: jsonEncode(body)));
 
+  static Future<dynamic> delete(String path) async =>
+      _decode(await http.delete(Uri.parse('$apiUrl$path'), headers: _headers));
+
   static Future<dynamic> uploadImage(int rentalId, String phase, String angle, File file) async {
     final req = http.MultipartRequest('POST', Uri.parse('$apiUrl/api/rentals/$rentalId/images'))
       ..headers['Authorization'] = 'Bearer $_token'

@@ -88,14 +88,23 @@ def annotate(img: np.ndarray, rows: list[tuple[m.DamageDetection, bool | None]])
 def run_comparison(db: Session, rental: m.Rental) -> dict:
     """จัดตำแหน่งภาพ post ให้ตรง pre แล้วตรวจจับ + จับคู่ + สร้างผลเปรียบเทียบและการประเมิน"""
     det = get_detector()
-    # ล้างผลเก่า (กรณีกดประมวลผลซ้ำ)
+    # ล้างผลเก่า (กรณีกดประมวลผลซ้ำ) — เก็บรายการที่พนักงานเพิ่มเองไว้ใส่คืนหลังประมวลผล
+    manual = []
     for c in db.scalars(select(m.DamageComparison).where(m.DamageComparison.rental_id == rental.rental_id)).all():
+        d = c.post_detection
+        if d is not None and d.source == "staff":
+            manual.append({"angle": c.angle, "damage_type": c.damage_type, "severity": c.severity,
+                           "description": c.description, "is_new": c.is_new_damage,
+                           "bbox": (d.bbox_x, d.bbox_y, d.bbox_width, d.bbox_height)})
         db.delete(c)
-    for im in db.scalars(select(m.InspectionImage).where(
-            m.InspectionImage.rental_id == rental.rental_id, m.InspectionImage.inspection_type == "post",
-            m.InspectionImage.image_type.in_(["aligned", "annotated"]))).all():
-        db.delete(im)
     db.flush()
+    # ลบ annotated ก่อน aligned เพราะ annotated อ้างถึง aligned ผ่าน parent_image_id (FK)
+    for kind in ("annotated", "aligned"):
+        for im in db.scalars(select(m.InspectionImage).where(
+                m.InspectionImage.rental_id == rental.rental_id, m.InspectionImage.inspection_type == "post",
+                m.InspectionImage.image_type == kind)).all():
+            db.delete(im)
+        db.flush()
 
     pre_imgs = {i.angle: i for i in rental.images if i.inspection_type == "pre" and i.image_type == "original"}
     post_imgs = {i.angle: i for i in rental.images if i.inspection_type == "post" and i.image_type == "original"}
@@ -150,6 +159,19 @@ def run_comparison(db: Session, rental: m.Rental) -> dict:
         db.add(ann)
         summary["angles"].append({"angle": angle, "alignment": method, "alignment_score": align_score,
                                   "detections": len(post_rows), "new": sum(1 for r in results if r.is_new)})
+
+        # ใส่รายการที่พนักงานเพิ่มไว้คืน (ภาพ aligned ถูกสร้างใหม่ แต่พิกัดยังอ้างอิงภาพก่อนเช่าเหมือนเดิม)
+        for mi in (x for x in manual if x["angle"] == angle):
+            x, y, w, h = mi["bbox"]
+            wmm, hmm = severity.measure(w, h, W)
+            d = m.DamageDetection(image_id=aligned_rec.image_id, damage_type=mi["damage_type"], bbox_x=x, bbox_y=y,
+                                  bbox_width=w, bbox_height=h, confidence=1.0, width_mm=wmm, height_mm=hmm, source="staff")
+            db.add(d)
+            db.flush()
+            db.add(m.DamageComparison(rental_id=rental.rental_id, post_detection_id=d.detection_id, is_new_damage=mi["is_new"],
+                                      damage_type=mi["damage_type"], severity=mi["severity"], description=mi["description"],
+                                      angle=angle))
+            summary["new_count" if mi["is_new"] else "existing_count"] += 1
 
     db.flush()
     assess(db, rental)

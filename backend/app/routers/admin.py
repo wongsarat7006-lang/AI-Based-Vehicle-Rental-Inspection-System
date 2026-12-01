@@ -76,6 +76,9 @@ def update_vehicle(vid: int, body: VehicleIn, db: Session = Depends(get_db), _=D
 @router.delete("/vehicles/{vid}")
 def delete_vehicle(vid: int, db: Session = Depends(get_db), _=Depends(require_admin)):
     v = db.get(m.Vehicle, vid) or _404()
+    n = db.scalar(select(func.count()).select_from(m.Rental).where(m.Rental.vehicle_id == vid)) or 0
+    if n:
+        raise HTTPException(409, f"รถคันนี้มีประวัติการเช่า {n} สัญญา ลบไม่ได้ — เปลี่ยนสถานะเป็น 'ซ่อมบำรุง' แทน")
     db.delete(v)
     _commit(db)
     return {"ok": True}
@@ -155,7 +158,12 @@ def create_rental(body: RentalIn, db: Session = Depends(get_db), _=Depends(requi
 
 @router.delete("/rentals/{rid}")
 def delete_rental(rid: int, db: Session = Depends(get_db), _=Depends(require_admin)):
+    """ลบสัญญาที่สร้างผิด — ได้เฉพาะสัญญาที่ยังไม่ส่งมอบรถ เพื่อไม่ให้หลักฐานการตรวจสภาพหายไป"""
     r = db.get(m.Rental, rid) or _404()
+    if r.status not in ("booked", "pre_inspected"):
+        raise HTTPException(409, "ส่งมอบรถแล้ว ลบสัญญาไม่ได้ (ต้องเก็บเป็นหลักฐาน)")
+    for c in db.scalars(select(m.DamageComparison).where(m.DamageComparison.rental_id == rid)).all():
+        db.delete(c)
     db.delete(r)
     _commit(db)
     return {"ok": True}
@@ -249,7 +257,12 @@ def list_users(db: Session = Depends(get_db), _=Depends(require_admin)):
 
 @router.post("/users")
 def create_user(body: UserIn, db: Session = Depends(get_db), _=Depends(require_admin)):
-    u = m.User(name=body.name, email=body.email.strip().lower(), password_hash=hash_password(body.password), role=body.role)
+    email = body.email.strip().lower()
+    if db.scalar(select(m.User).where(m.User.email == email)):
+        raise HTTPException(409, "อีเมลนี้มีผู้ใช้แล้ว")
+    if body.employee_id and db.scalar(select(m.Staff).where(m.Staff.employee_id == body.employee_id)):
+        raise HTTPException(409, "รหัสพนักงานนี้มีอยู่แล้ว")
+    u = m.User(name=body.name, email=email, password_hash=hash_password(body.password), role=body.role)
     db.add(u)
     db.flush()
     if body.role == "staff":
@@ -258,6 +271,28 @@ def create_user(body: UserIn, db: Session = Depends(get_db), _=Depends(require_a
         db.add(m.Admin(user_id=u.user_id))
     _commit(db)
     return {"user_id": u.user_id}
+
+
+class UserPatch(BaseModel):
+    name: str | None = None
+    is_active: bool | None = None
+    password: str | None = Field(default=None, min_length=6)
+
+
+@router.patch("/users/{uid}")
+def update_user(uid: int, body: UserPatch, db: Session = Depends(get_db), me: m.User = Depends(require_admin)):
+    """แก้ชื่อ, ปิด/เปิดบัญชี, ตั้งรหัสผ่านใหม่ (ไม่ลบบัญชี เพื่อเก็บประวัติว่าใครตรวจรถคันไหน)"""
+    u = db.get(m.User, uid) or _404()
+    if body.is_active is False and u.user_id == me.user_id:
+        raise HTTPException(400, "ปิดบัญชีของตัวเองไม่ได้")
+    if body.name:
+        u.name = body.name
+    if body.is_active is not None:
+        u.is_active = body.is_active
+    if body.password:
+        u.password_hash = hash_password(body.password)
+    _commit(db)
+    return {"user_id": u.user_id, "name": u.name, "is_active": u.is_active}
 
 
 # ---------------- Dashboard statistics ----------------
