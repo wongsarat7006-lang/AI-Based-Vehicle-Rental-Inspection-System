@@ -4,8 +4,20 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:8000');
-const webUrl = String.fromEnvironment('WEB_URL', defaultValue: 'http://10.0.2.2:3000');
+/// ที่อยู่เซิร์ฟเวอร์ = ลิงก์หน้าเว็บของระบบ (เช่น https://xxxx.trycloudflare.com)
+/// เว็บ Next.js ส่งต่อ /api และ /files ไปที่ backend ให้ จึงใช้ลิงก์เดียวทั้ง API, ภาพ และลิงก์ลูกค้า
+/// ตั้งค่าได้ในหน้าเข้าสู่ระบบ (บันทึกไว้ในเครื่อง) หรือกำหนดตอน build ด้วย --dart-define=SERVER_URL=...
+const _defaultServer = String.fromEnvironment('SERVER_URL', defaultValue: 'http://10.0.2.2:3000');
+
+String apiUrl = _defaultServer;
+String get webUrl => apiUrl;
+
+String normalizeServer(String s) {
+  var v = s.trim();
+  if (v.isEmpty) return _defaultServer;
+  if (!v.startsWith('http://') && !v.startsWith('https://')) v = 'https://$v';
+  return v.replaceAll(RegExp(r'/+$'), '');
+}
 
 class ApiException implements Exception {
   final String message;
@@ -14,17 +26,17 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Backend สร้าง URL จาก PUBLIC_BASE_URL / WEB_BASE_URL ซึ่งค่าเริ่มต้นเป็น localhost
-/// มือถือเปิด localhost ไม่ได้ จึงเปลี่ยน origin ให้ตรงกับ API_URL / WEB_URL ที่แอปใช้อยู่
-String _rebase(String url, String base) {
+/// Backend ส่ง URL แบบ relative (/files/..., /c/...) — ต่อด้วยที่อยู่เซิร์ฟเวอร์ที่แอปใช้อยู่
+/// (รองรับ URL เก่าที่เป็น localhost ด้วย เพราะมือถือเปิด localhost ไม่ได้)
+String _absolute(String url) {
+  if (url.startsWith('/')) return '$apiUrl$url';
   final u = Uri.tryParse(url);
   if (u == null || !(u.host == 'localhost' || u.host == '127.0.0.1')) return url;
-  final b = Uri.parse(base);
-  return u.replace(scheme: b.scheme, host: b.host, port: b.port).toString();
+  return '$apiUrl${u.path}${u.hasQuery ? '?${u.query}' : ''}';
 }
 
-String fileUrl(String url) => _rebase(url, apiUrl);
-String customerUrl(String url) => _rebase(url, webUrl);
+String fileUrl(String url) => _absolute(url);
+String customerUrl(String url) => _absolute(url);
 
 String baht(num? v) {
   if (v == null) return '-';
@@ -41,10 +53,24 @@ String fmtDate(dynamic iso) {
 
 class Api {
   static String? _token;
+  static void Function()? onUnauthorized;
 
   static Future<void> loadToken() async {
     final p = await SharedPreferences.getInstance();
     _token = p.getString('token');
+    apiUrl = p.getString('server') ?? _defaultServer;
+  }
+
+  /// ตั้งที่อยู่เซิร์ฟเวอร์ใหม่ + ตรวจว่าเชื่อมต่อได้จริง (คืนโหมดของตัวตรวจจับ เช่น yolo / demo)
+  static Future<String> setServer(String url) async {
+    final v = normalizeServer(url);
+    final r = await http.get(Uri.parse('$v/api/health')).timeout(const Duration(seconds: 10));
+    if (r.statusCode != 200) throw ApiException('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (HTTP ${r.statusCode}) — ตรวจลิงก์อีกครั้ง');
+    final d = jsonDecode(utf8.decode(r.bodyBytes));
+    apiUrl = v;
+    final p = await SharedPreferences.getInstance();
+    await p.setString('server', v);
+    return '${d['detector']}';
   }
 
   static bool get loggedIn => _token != null;
@@ -56,10 +82,17 @@ class Api {
 
   static dynamic _decode(http.Response r) {
     final body = utf8.decode(r.bodyBytes);
+    if (r.statusCode == 401 && _token != null) {
+      // token หมดอายุ / บัญชีถูกปิด -> กลับหน้าเข้าสู่ระบบ
+      logout();
+      onUnauthorized?.call();
+    }
     if (r.statusCode >= 400) {
       try {
         throw ApiException(jsonDecode(body)['detail'].toString());
       } on FormatException {
+        if (r.statusCode == 502 || r.statusCode == 530) throw ApiException('เซิร์ฟเวอร์ไม่ทำงาน — ตรวจว่าเปิดระบบไว้และลิงก์ยังถูกต้อง');
+        if (r.statusCode == 524) throw ApiException('เซิร์ฟเวอร์ประมวลผลนานเกินไป — ลองใหม่อีกครั้ง');
         throw ApiException('HTTP ${r.statusCode}');
       }
     }

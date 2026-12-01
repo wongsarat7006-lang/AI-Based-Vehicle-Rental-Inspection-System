@@ -13,3 +13,7 @@ mobile/build/
 mobile/.dart_tool/
 training/datasets/
 training/runs/
+tools/
+tunnel_url.txt
+dist/
+backend/*.pt

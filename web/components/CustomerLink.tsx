@@ -2,9 +2,11 @@
 
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
+import { absUrl } from "@/lib/api";
 
 /** QR + ลิงก์ให้ลูกค้าเปิดดูภาพ/เลือกประกัน/เซ็นยืนยันบนมือถือของตัวเอง */
-export default function CustomerLink({ url }: { url: string }) {
+export default function CustomerLink({ url: raw }: { url: string }) {
+  const url = absUrl(raw);
   const [src, setSrc] = useState("");
   useEffect(() => { QRCode.toDataURL(url, { width: 220, margin: 1 }).then(setSrc); }, [url]);
   return (

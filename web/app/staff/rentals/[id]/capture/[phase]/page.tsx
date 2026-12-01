@@ -9,6 +9,23 @@ import CameraCapture from "@/components/CameraCapture";
 import AngleGuide, { GUIDE_TIPS } from "@/components/AngleGuide";
 import { Badge, BoxImage, ErrorBox, Loading, Shell } from "@/components/ui";
 
+/** ย่อภาพจากกล้องมือถือ (บางรุ่น 10–25MB) ให้ด้านยาวไม่เกิน 2560px ก่อนอัปโหลด — เร็วขึ้นบนเน็ตมือถือ
+ *  และละเอียดพอสำหรับ AI (โมเดลย่อเหลือ 640px อยู่แล้ว) */
+async function shrink(blob: Blob, maxSide = 2560): Promise<Blob> {
+  try {
+    const bmp = await createImageBitmap(blob);
+    const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+    if (k === 1 && blob.size < 4 * 1024 * 1024) { bmp.close(); return blob; }
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close();
+    return await new Promise<Blob>((res) => c.toBlob((b) => res(b ?? blob), "image/jpeg", 0.9));
+  } catch {
+    return blob; // เบราว์เซอร์เก่าที่ไม่รองรับ createImageBitmap
+  }
+}
+
 export default function Capture() {
   const { id, phase } = useParams<{ id: string; phase: "pre" | "post" }>();
   const router = useRouter();
@@ -31,9 +48,10 @@ export default function Capture() {
   }, [id, phase]);
   useEffect(() => { load(); }, [load]);
 
-  const upload = async (angle: string, file: Blob) => {
+  const upload = async (angle: string, raw: Blob) => {
     setCam(null); setBusy(angle); setErr(null);
     try {
+      const file = await shrink(raw);
       const fd = new FormData();
       fd.append("phase", phase); fd.append("angle", angle); fd.append("file", file, `${angle}.jpg`);
       await api(`/api/rentals/${id}/images`, { method: "POST", body: fd });

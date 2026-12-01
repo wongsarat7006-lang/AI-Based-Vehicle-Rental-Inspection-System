@@ -1,6 +1,10 @@
 "use client";
 
-export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// ว่าง = เรียกผ่านโดเมนเดียวกับเว็บ (next.config.mjs ส่งต่อ /api และ /files ไปที่ backend)
+export const API = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+
+/** แปลง URL แบบ relative จาก backend (เช่น /c/<token>) เป็นลิงก์เต็มสำหรับ QR / คัดลอกส่งลูกค้า */
+export const absUrl = (u: string) => (typeof window === "undefined" ? u : new URL(u, window.location.origin).href);
 
 export type User = { user_id: number; name: string; email: string; role: "admin" | "staff"; staff_id: number | null };
 

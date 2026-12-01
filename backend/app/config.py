@@ -34,8 +34,10 @@ class Settings:
     SUPABASE_SERVICE_KEY: str = os.getenv("SUPABASE_SERVICE_KEY", "")
     SUPABASE_BUCKET: str = os.getenv("SUPABASE_BUCKET", "inspections")
 
-    PUBLIC_BASE_URL: str = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000")
-    WEB_BASE_URL: str = os.getenv("WEB_BASE_URL", "http://localhost:3000")
+    # ค่าว่าง (ค่าเริ่มต้น) = ส่ง URL แบบ relative (/files/..., /api/..., /c/...) ให้ฝั่งเว็บ/แอปต่อกับโดเมนที่ใช้อยู่เอง
+    # เว็บ Next.js ส่งต่อ /api และ /files ไปที่ backend ให้ จึงใช้ลิงก์เดียว (เช่น Cloudflare Tunnel) ได้ทั้งระบบ
+    PUBLIC_BASE_URL: str = os.getenv("PUBLIC_BASE_URL", "").rstrip("/")
+    WEB_BASE_URL: str = os.getenv("WEB_BASE_URL", "").rstrip("/")
 
     JWT_SECRET: str = os.getenv("JWT_SECRET", "change-me-in-production")
     JWT_EXPIRE_MINUTES: int = int(os.getenv("JWT_EXPIRE_MINUTES", "720"))

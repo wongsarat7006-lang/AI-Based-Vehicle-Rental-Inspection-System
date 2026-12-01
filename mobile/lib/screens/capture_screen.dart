@@ -55,7 +55,8 @@ class _CaptureScreenState extends State<CaptureScreen> {
     try {
       final cams = await availableCameras();
       final back = cams.firstWhere((c) => c.lensDirection == CameraLensDirection.back, orElse: () => cams.first);
-      final ctrl = CameraController(back, ResolutionPreset.high, enableAudio: false);
+      // 1080p: ละเอียดพอเห็นรอยขีดข่วนเล็ก ๆ และไฟล์ยังเล็ก (~1MB) อัปโหลดผ่านเน็ตมือถือได้เร็ว
+      final ctrl = CameraController(back, ResolutionPreset.veryHigh, enableAudio: false);
       await ctrl.initialize();
       if (!mounted) return;
       setState(() => _cam = ctrl);

@@ -11,17 +11,24 @@
 | ส่งมอบรถ | `screens/handover_screen.dart` | QR ลิงก์ลูกค้า, เลือกความคุ้มครองแทนลูกค้า, รอลายเซ็น (อัปเดตอัตโนมัติ), PDF |
 | ตรวจสอบผลคืนรถ | `screens/review_screen.dart` | ภาพก่อน/หลัง (จัดตำแหน่งแล้ว) พร้อมกรอบ, เปลี่ยนใหม่/เดิม, ระดับความรุนแรง, ปรับราคา, ไม่คิดเงิน, สรุป MIN(ค่าเสียหาย, Excess), ยืนยันผล |
 
-## รัน
+## ที่อยู่เซิร์ฟเวอร์
+แอปใช้ **ลิงก์เดียวกับหน้าเว็บของระบบ** (Next.js ส่งต่อ `/api` และ `/files` ไปที่ backend ให้)
+ตั้งได้ที่หน้าเข้าสู่ระบบ → "เซิร์ฟเวอร์" → ใส่ลิงก์ → "ทดสอบการเชื่อมต่อ" (บันทึกไว้ในเครื่อง)
+
+| ใช้งานแบบ | ที่อยู่เซิร์ฟเวอร์ |
+|---|---|
+| ทดสอบผ่านอินเทอร์เน็ต (`start_test.bat`) | `https://xxxx.trycloudflare.com` |
+| Wi-Fi เดียวกับคอม (`start_backend.bat` + `start_web.bat`) | `http://<IP คอม>:3000` |
+| Android Emulator | `http://10.0.2.2:3000` (ค่าเริ่มต้น) |
+
+## รัน / สร้าง APK
 ```bash
 cd mobile
 flutter pub get
-flutter run --dart-define=API_URL=http://192.168.1.10:8000 --dart-define=WEB_URL=http://192.168.1.10:3000
+flutter run                                   # หรือ --dart-define=SERVER_URL=https://... เพื่อตั้งค่าเริ่มต้น
+flutter build apk --release                   # -> build/app/outputs/flutter-apk/app-release.apk
 ```
-- ใช้ IP ของเครื่องที่รัน Backend (มือถือกับคอมต้องอยู่ Wi-Fi เดียวกัน) และรัน backend ด้วย `--host 0.0.0.0`
-- ถ้าไม่ใส่ `--dart-define` จะใช้ `10.0.2.2` (Android Emulator มองเห็นเครื่องคอมด้วย IP นี้)
-- แอปแปลง URL `localhost` ที่ Backend ส่งมา (ภาพ, PDF, ลิงก์ลูกค้า) เป็น `API_URL` / `WEB_URL` ให้เอง
-  แต่ QR ที่ลูกค้าสแกนต้องเปิดได้จากมือถือลูกค้า — ตั้ง `WEB_URL` เป็น IP จริง หรือตั้ง `WEB_BASE_URL` ใน `backend/.env`
-- สร้าง APK: `flutter build apk --release` → `build/app/outputs/flutter-apk/app-release.apk`
+- token หมดอายุ / บัญชีถูกปิด → แอปพากลับหน้าเข้าสู่ระบบเอง
 
 ## หมายเหตุ
 - ทดสอบ build กับ Flutter 3.22 — `pubspec.yaml` ล็อก `camera_android_camerax: 0.6.7+2` ไว้ เพราะเวอร์ชันใหม่กว่าต้องใช้ Flutter 3.24+

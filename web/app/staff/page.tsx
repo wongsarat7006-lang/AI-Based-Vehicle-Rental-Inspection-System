@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { api, dt } from "@/lib/api";
+import { absUrl, api, dt } from "@/lib/api";
 import { Badge, ErrorBox, Loading, PageHead, Shell, Stat } from "@/components/ui";
 import { Icon } from "@/components/icons";
 
@@ -80,7 +80,7 @@ function JobCard({ r }: { r: any }) {
       </div>
       <div className="flex gap-2">
         <Link href={href} className="btn-primary flex-1"><Icon name={r.next_action === "pre" || r.next_action === "post" ? "camera" : "check"} />{r.action_label}</Link>
-        <button className="btn-ghost px-3" title="คัดลอกลิงก์ลูกค้า" onClick={() => { navigator.clipboard?.writeText(r.customer_link); alert("คัดลอกลิงก์ลูกค้าแล้ว\n" + r.customer_link); }}><Icon name="link" /></button>
+        <button className="btn-ghost px-3" title="คัดลอกลิงก์ลูกค้า" onClick={() => { const u = absUrl(r.customer_link); navigator.clipboard?.writeText(u); alert("คัดลอกลิงก์ลูกค้าแล้ว\n" + u); }}><Icon name="link" /></button>
       </div>
     </div>
   );
