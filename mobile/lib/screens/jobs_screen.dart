@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
+import 'handover_screen.dart';
 import 'inspection_screen.dart';
 import 'login_screen.dart';
+import 'review_screen.dart';
 
 /// หน้าหลักพนักงาน: การ์ดสถิติ + คิวงาน (ปุ่มเปลี่ยนตามสถานะ) — ตามภาพที่ 3.6
 class JobsScreen extends StatefulWidget {
@@ -34,14 +35,14 @@ class _JobsScreenState extends State<JobsScreen> {
 
   void _open(Map<String, dynamic> r) async {
     final action = r['next_action'];
-    if (action == 'pre' || action == 'post') {
-      await Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => InspectionScreen(rentalId: r['rental_id'], phase: action)));
-      _load();
-    } else {
-      final path = action == 'review' ? 'review' : 'handover';
-      launchUrl(Uri.parse('$webUrl/staff/rentals/${r['rental_id']}/$path'), mode: LaunchMode.externalApplication);
-    }
+    final int id = r['rental_id'];
+    final Widget page = switch (action) {
+      'pre' || 'post' => InspectionScreen(rentalId: id, phase: action),
+      'review' => ReviewScreen(rentalId: id),
+      _ => HandoverScreen(rentalId: id),
+    };
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    _load();
   }
 
   @override

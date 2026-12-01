@@ -15,6 +15,11 @@ dependencies:
   sensors_plus: ^6.0.0
   url_launcher: ^6.3.0
   flutter_svg: ^2.0.10
+  qr_flutter: ^4.1.0
+
+# camera_android_camerax 0.6.8+ ต้องใช้ Flutter 3.24 ขึ้นไป (SurfaceProducer.Callback) — ล็อกไว้ให้ build ได้บน Flutter 3.22
+dependency_overrides:
+  camera_android_camerax: 0.6.7+2
 
 dev_dependencies:
   flutter_test:

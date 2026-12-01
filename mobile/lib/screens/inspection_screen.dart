@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import 'capture_screen.dart';
+import 'handover_screen.dart';
+import 'image_detail_screen.dart';
+import 'review_screen.dart';
 
 /// รายการ 8 มุมมาตรฐาน + เลขไมล์/น้ำมัน แล้วส่งยืนยัน (ภาพที่ 3.8–3.9)
 class InspectionScreen extends StatefulWidget {
@@ -32,40 +34,74 @@ class _InspectionScreenState extends State<InspectionScreen> {
   Future<void> _load() async {
     try {
       final d = await Api.get('/api/rentals/${widget.rentalId}');
+      if (!mounted) return;
       setState(() => _r = d);
+      // เติมค่าที่บันทึกไว้แล้ว (กรณีกลับมาแก้ภาพ)
+      final m = d[widget.phase == 'pre' ? 'pickup_mileage' : 'return_mileage'];
+      final f = d[widget.phase == 'pre' ? 'pickup_fuel' : 'return_fuel'];
+      if (_mileage.text.isEmpty && m != null) _mileage.text = '$m';
+      if (f != null && _fuel == 100) _fuel = (f as num).toDouble();
     } catch (e) {
-      setState(() => _err = e.toString());
+      if (mounted) setState(() => _err = e.toString());
     }
   }
 
+  @override
+  void dispose() {
+    _mileage.dispose();
+    super.dispose();
+  }
+
+  /// แตะมุมที่ถ่ายแล้ว: ดูผล AI / ปฏิเสธผลที่ผิด / ถ่ายใหม่ — มุมที่ยังไม่ถ่าย: เปิดกล้อง
+  Future<void> _open(Map angle, Map? img) async {
+    if (img == null) return _capture(angle);
+    final res = await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ImageDetailScreen(title: angle['label'], image: img, editable: widget.phase == 'pre')));
+    if (res == 'retake') return _capture(angle);
+    _load();
+  }
+
   Future<void> _capture(Map angle) async {
-    final ghost = widget.phase == 'post' ? _r!['images']['pre'][angle['code']]?['url'] as String? : null;
+    final Map? preImg = _r!['images']['pre'][angle['code']];
+    final String? ghost = widget.phase == 'post' && preImg != null ? preImg['url'] : null;
     final File? f = await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => CaptureScreen(title: angle['label'], angle: angle['code'], ghostUrl: ghost)));
+        builder: (_) => CaptureScreen(title: angle['label'], angle: angle['code'], ghostUrl: ghost == null ? null : fileUrl(ghost))));
     if (f == null) return;
     setState(() { _busy = angle['code']; _err = null; });
     try {
-      await Api.uploadImage(widget.rentalId, widget.phase, angle['code'], f);
+      final img = await Api.uploadImage(widget.rentalId, widget.phase, angle['code'], f);
       await _load();
+      final q = img['quality_note'];
+      if (mounted && q != null && '$q'.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${angle['label']}: $q'),
+          action: SnackBarAction(label: 'ถ่ายใหม่', onPressed: () => _capture(angle)),
+        ));
+      }
     } catch (e) {
-      setState(() => _err = e.toString());
+      if (mounted) setState(() => _err = e.toString());
     } finally {
-      setState(() => _busy = null);
+      if (mounted) setState(() => _busy = null);
     }
   }
 
   Future<void> _submit() async {
+    if (int.tryParse(_mileage.text) == null) {
+      setState(() => _err = 'กรุณากรอกเลขไมล์');
+      return;
+    }
     setState(() { _busy = 'submit'; _err = null; });
     final body = {'mileage': int.tryParse(_mileage.text), 'fuel': _fuel.round(), 'notes': ''};
     try {
+      final Widget next;
       if (widget.phase == 'pre') {
         await Api.post('/api/rentals/${widget.rentalId}/pre/complete', body);
-        await launchUrl(Uri.parse('$webUrl/staff/rentals/${widget.rentalId}/handover'), mode: LaunchMode.externalApplication);
+        next = HandoverScreen(rentalId: widget.rentalId);
       } else {
         await Api.post('/api/rentals/${widget.rentalId}/post/process', body);
-        await launchUrl(Uri.parse('$webUrl/staff/rentals/${widget.rentalId}/review'), mode: LaunchMode.externalApplication);
+        next = ReviewScreen(rentalId: widget.rentalId);
       }
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => next));
     } catch (e) {
       setState(() => _err = e.toString());
     } finally {
@@ -107,14 +143,14 @@ class _InspectionScreenState extends State<InspectionScreen> {
   Widget _tile(Map a, Map? img) {
     final dets = (img?['detections'] as List?)?.where((d) => d['is_rejected'] != true).length ?? 0;
     return InkWell(
-      onTap: _busy == null ? () => _capture(a) : null,
+      onTap: _busy == null ? () => _open(a, img) : null,
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
             child: img == null
                 ? const Center(child: Icon(Icons.photo_camera_outlined, size: 36))
-                : Image.network(img['url'], fit: BoxFit.cover),
+                : Image.network(fileUrl(img['url']), fit: BoxFit.cover),
           ),
           Padding(
             padding: const EdgeInsets.all(6),
