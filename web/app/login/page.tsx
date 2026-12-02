@@ -13,8 +13,8 @@ const FEATURES = [
 
 export default function Login() {
   const router = useRouter();
-  const [email, setEmail] = useState("staff@vris.local");
-  const [password, setPassword] = useState("staff1234");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -25,7 +25,7 @@ export default function Login() {
       const r = await api("/api/auth/login", { method: "POST", json: { email, password }, auth: false });
       setSession(r.access_token, r.user);
       router.replace(r.user.role === "admin" ? "/admin" : "/staff");
-    } catch (e: any) { setErr(e.message === "Failed to fetch" ? "เชื่อมต่อ backend ไม่ได้ — ตรวจว่ารัน start_backend.bat อยู่" : e.message); } finally { setBusy(false); }
+    } catch (e: any) { setErr(e.message === "Failed to fetch" ? "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ลองใหม่อีกครั้ง หรือแจ้งผู้ดูแลระบบ" : e.message); } finally { setBusy(false); }
   };
 
   return (
@@ -61,19 +61,10 @@ export default function Login() {
             <p className="text-sm text-muted">สำหรับพนักงานตรวจสภาพและผู้ดูแลระบบ</p>
           </div>
           <ErrorBox error={err} />
-          <div><label className="label">อีเมล</label><input className="input" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
-          <div><label className="label">รหัสผ่าน</label><input type="password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+          <div><label className="label">อีเมล</label><input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+          <div><label className="label">รหัสผ่าน</label><input type="password" className="input" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
           <button className="btn-primary w-full py-3" disabled={busy}>{busy ? "กำลังเข้าสู่ระบบ…" : "เข้าสู่ระบบ"}</button>
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <button type="button" className="rounded-xl border border-line p-2.5 text-left hover:border-brand-200 hover:bg-brand-50"
-              onClick={() => { setEmail("staff@vris.local"); setPassword("staff1234"); }}>
-              <div className="font-semibold text-brand-700">พนักงาน</div><div className="text-muted">staff@vris.local</div>
-            </button>
-            <button type="button" className="rounded-xl border border-line p-2.5 text-left hover:border-brand-200 hover:bg-brand-50"
-              onClick={() => { setEmail("admin@vris.local"); setPassword("admin1234"); }}>
-              <div className="font-semibold text-brand-700">ผู้ดูแลระบบ</div><div className="text-muted">admin@vris.local</div>
-            </button>
-          </div>
+          <p className="text-center text-xs text-muted">ใช้อีเมลและรหัสผ่านที่ได้รับจากผู้ดูแลระบบ</p>
         </form>
       </main>
     </div>

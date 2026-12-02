@@ -17,3 +17,5 @@ tools/
 tunnel_url.txt
 dist/
 backend/*.pt
+ACCOUNTS.private.md
+backend/vris.db.bak-*

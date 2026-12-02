@@ -36,12 +36,11 @@ npm run dev
 
 เปิด http://localhost:3000 · API docs: http://localhost:8000/docs
 
-| บัญชีทดลอง | อีเมล | รหัสผ่าน |
-|---|---|---|
-| ผู้ดูแลระบบ | admin@vris.local | admin1234 |
-| พนักงานตรวจรถ | staff@vris.local | staff1234 |
+หรือดับเบิลคลิก `start_backend.bat` แล้วตามด้วย `start_web.bat` — **ขั้นตอนทุกครั้งที่เปิดเครื่องดูใน [RUN_GUIDE.md](RUN_GUIDE.md)**
 
-หรือดับเบิลคลิก `start_backend.bat` แล้วตามด้วย `start_web.bat`
+บัญชีเริ่มต้นหลัง seed (`admin@vris.local / admin1234`, `staff@vris.local / staff1234`) ใช้ได้เฉพาะตอนพัฒนาในเครื่อง
+ก่อนเปิดให้คนอื่นใช้ให้รัน `python scripts/setup_accounts.py` (ใน `backend/`) — สุ่มรหัสใหม่ + สร้างบัญชีผู้ทดสอบ
+แล้วบันทึกไว้ที่ `ACCOUNTS.private.md` (ไม่ขึ้น git)
 
 > ถ้ายังไม่มี `backend/models/best.pt` ระบบจะทำงานในโหมด **DEMO** (ตัวตรวจจับแบบ Image Processing ธรรมดา)
 > เพื่อให้ลองครบทุกขั้นตอนได้ก่อน — Dashboard จะแสดงป้าย DEMO ไว้ ห้ามใช้ผลโหมดนี้ในบทที่ 4

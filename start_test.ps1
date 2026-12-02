@@ -70,6 +70,19 @@ try {
     }
     if (-not $ok) { throw "ระบบไม่ตอบสนองภายใน 3 นาที" }
 
+    # กันลืม: ถ้ารหัสผ่านเริ่มต้นยังใช้ได้ ห้ามเปิดลิงก์สาธารณะ
+    $weak = @()
+    foreach ($acc in @(@("admin@vris.local", "admin1234"), @("staff@vris.local", "staff1234"))) {
+        try {
+            $null = Invoke-WebRequest -Uri "http://127.0.0.1:8000/api/auth/login" -Method Post -UseBasicParsing -TimeoutSec 10 `
+                -ContentType "application/json" -Body (@{ email = $acc[0]; password = $acc[1] } | ConvertTo-Json)
+            $weak += $acc[0]
+        } catch {}
+    }
+    if ($weak.Count) {
+        throw "บัญชี $($weak -join ', ') ยังใช้รหัสผ่านเริ่มต้นอยู่ — รัน: cd backend; .venv\Scripts\python scripts\setup_accounts.py แล้วเปิดสคริปต์นี้ใหม่"
+    }
+
     # ---------- Cloudflare Tunnel ----------
     Say "[5/5] เปิดลิงก์ HTTPS ..."
     $log = Join-Path $env:TEMP "vris-cloudflared.log"
@@ -100,8 +113,7 @@ try {
     Write-Host ""
     Say "  ลิงก์จะเปลี่ยนทุกครั้งที่รันสคริปต์นี้ใหม่ — ส่งลิงก์ใหม่ให้ผู้ทดสอบทุกครั้ง"
     Say "  คอมเครื่องนี้ต้องเปิดไว้และต่ออินเทอร์เน็ตตลอดช่วงทดสอบ (ห้ามพักเครื่อง)"
-    Say "  ข้อควรระวัง: ใครมีลิงก์ก็เข้าหน้าเข้าสู่ระบบได้ — เปลี่ยนรหัสผ่านบัญชีทดลอง" Red
-    Say "  (admin1234 / staff1234) ที่หน้า 'ผู้ใช้งาน' และสร้างบัญชีให้ผู้ทดสอบแต่ละคน" Red
+    Say "  บัญชี/รหัสผ่านสำหรับแจกผู้ทดสอบ: ไฟล์ ACCOUNTS.private.md (ส่งให้แต่ละคนเฉพาะบัญชีของคนนั้น)" Cyan
     Say "==============================================================" Green
     Write-Host ""
     Read-Host "กด Enter เพื่อปิดระบบ"

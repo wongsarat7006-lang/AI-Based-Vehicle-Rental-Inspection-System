@@ -82,7 +82,8 @@ def run(reset: bool = False):
                  end_date=now + timedelta(days=2), total_price=2400, access_token=secrets.token_urlsafe(24)),
     ])
     db.commit()
-    print("Seed สำเร็จ\n  admin@vris.local / admin1234\n  staff@vris.local / staff1234")
+    print("Seed สำเร็จ\n  admin@vris.local / admin1234\n  staff@vris.local / staff1234\n"
+          "  ก่อนเปิดให้คนอื่นใช้: python scripts/setup_accounts.py (ตั้งรหัสใหม่ + สร้างบัญชีผู้ทดสอบ)")
 
 
 if __name__ == "__main__":
