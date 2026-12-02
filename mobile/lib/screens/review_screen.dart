@@ -61,6 +61,22 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Future<void> _patchComp(int cid, Map<String, dynamic> body) => _act(() => Api.patch('/api/comparisons/$cid', body));
   Future<void> _deleteComp(int cid) => _act(() => Api.delete('/api/comparisons/$cid'));
 
+  /// กันกดลบพลาด: รายการที่พนักงานเพิ่มเองลบแล้วกู้คืนไม่ได้
+  Future<void> _confirmDelete(int cid) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('ลบรายการนี้?'),
+        content: const Text('รายการความเสียหายที่เพิ่มเองจะถูกลบและกู้คืนไม่ได้'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ยกเลิก')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ลบ')),
+        ],
+      ),
+    );
+    if (ok == true) _deleteComp(cid);
+  }
+
   /// เลือกมุม -> ลากกรอบบนภาพหลังคืนรถ -> บันทึกเป็นความเสียหายใหม่ (คิดราคาอัตโนมัติ)
   Future<void> _addDamage() async {
     final r = _r!;
@@ -116,10 +132,25 @@ class _ReviewScreenState extends State<ReviewScreen> {
       body: r == null
           ? Center(child: _err != null ? Text(_err!) : const CircularProgressIndicator())
           : Stack(children: [
-              RefreshIndicator(onRefresh: _load, child: _body(r)),
+              RefreshIndicator(onRefresh: _load, child: _safeBody(r)),
               if (_busy) const LinearProgressIndicator(),
             ]),
     );
+  }
+
+  /// กัน API ส่งข้อมูลไม่ครบแล้วแครชทั้งหน้าจอ (map access ซ้อนหลายชั้นใน _body)
+  Widget _safeBody(Map r) {
+    try {
+      return _body(r);
+    } catch (_) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('เกิดข้อผิดพลาดในการแสดงผล'),
+          const SizedBox(height: 8),
+          TextButton(onPressed: _load, child: const Text('ลองใหม่')),
+        ]),
+      );
+    }
   }
 
   Widget _body(Map r) {
@@ -302,7 +333,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               ),
               if (det?['source'] == 'staff')
                 TextButton(
-                  onPressed: _busy ? null : () => _deleteComp(c['comparison_id']),
+                  onPressed: _busy ? null : () => _confirmDelete(c['comparison_id']),
                   child: const Text('ลบ', style: TextStyle(color: Colors.red)),
                 )
               else

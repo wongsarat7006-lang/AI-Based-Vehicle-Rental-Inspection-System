@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   camera: ^0.11.0
+  image_picker: ^1.1.2
   http: ^1.2.1
   shared_preferences: ^2.2.3
   sensors_plus: ^6.0.0

@@ -77,10 +77,21 @@ class _InspectionScreenState extends State<InspectionScreen> {
       await _load();
       final q = img['quality_note'];
       if (mounted && q != null && '$q'.isNotEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('${angle['label']}: $q'),
-          action: SnackBarAction(label: 'ถ่ายใหม่', onPressed: () => _capture(angle)),
-        ));
+        // แจ้งด้วย dialog (ไม่ใช่ snackbar ที่ปัดทิ้งได้) เพื่อให้พนักงานต้องตัดสินใจชัดเจนว่าจะถ่ายใหม่หรือไม่
+        // กรณีถ่ายผิดตำแหน่ง/มุมไม่ตรงกับที่ระบบกำหนด
+        final retake = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => AlertDialog(
+            title: Text('ภาพ${angle['label']}อาจไม่ตรงตำแหน่งที่กำหนด'),
+            content: Text('$q'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('ใช้ภาพนี้')),
+              FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('ถ่ายใหม่')),
+            ],
+          ),
+        );
+        if (retake == true) return _capture(angle);
       }
     } catch (e) {
       if (mounted) setState(() => _err = e.toString());

@@ -3,8 +3,10 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
 import '../angle_guide.dart';
@@ -78,6 +80,12 @@ class _CaptureScreenState extends State<CaptureScreen> {
     }
   }
 
+  /// เลือกภาพจากคลังภาพแทนการถ่ายจริง — เฉพาะ debug build เพื่อทดสอบ flow โดยไม่ต้องมีรถจริง
+  Future<void> _pickFromGallery() async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (x != null && mounted) Navigator.of(context).pop(File(x.path));
+  }
+
   @override
   void dispose() {
     _accSub?.cancel();
@@ -140,6 +148,9 @@ class _CaptureScreenState extends State<CaptureScreen> {
                   child: Text(_showGuide ? 'ซ่อนกรอบ' : 'แสดงกรอบ', style: const TextStyle(color: Colors.white))),
               TextButton(onPressed: () => setState(() => _auto = !_auto),
                   child: Text(_auto ? 'ปิดถ่ายอัตโนมัติ' : 'เปิดถ่ายอัตโนมัติ', style: const TextStyle(color: Colors.white))),
+              if (kDebugMode)
+                IconButton(onPressed: _pickFromGallery, tooltip: 'เลือกจากคลังภาพ (ทดสอบ)',
+                    icon: const Icon(Icons.photo_library, color: Colors.white70)),
               GestureDetector(
                 onTap: _take,
                 child: Container(width: 70, height: 70,

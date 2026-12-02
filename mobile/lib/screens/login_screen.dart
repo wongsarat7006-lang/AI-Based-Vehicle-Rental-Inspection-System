@@ -43,6 +43,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    if (_email.text.trim().isEmpty || _pw.text.isEmpty) {
+      setState(() => _err = 'กรุณากรอกอีเมลและรหัสผ่าน');
+      return;
+    }
     setState(() { _busy = true; _err = null; });
     try {
       if (normalizeServer(_server.text) != apiUrl && !await _applyServer()) return;

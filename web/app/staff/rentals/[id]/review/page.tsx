@@ -28,10 +28,22 @@ export default function Review() {
   const confirm = () => act(() => api(`/api/rentals/${id}/post/confirm`, { method: "POST" }));
   const [addAngle, setAddAngle] = useState<string | null>(null);
   const addDamage = async (angle: string, d: NewDamage) => { setR(await api(`/api/rentals/${id}/comparisons`, { method: "POST", json: { angle, ...d } })); };
-  const removeComp = (cid: number) => act(() => api(`/api/comparisons/${cid}`, { method: "DELETE" }));
+  const removeComp = (cid: number) => {
+    if (!window.confirm("ลบรายการนี้? รายการความเสียหายที่เพิ่มเองจะถูกลบและกู้คืนไม่ได้")) return;
+    act(() => api(`/api/comparisons/${cid}`, { method: "DELETE" }));
+  };
   const reprocess = () => act(() => api(`/api/rentals/${id}/post/process`, { method: "POST", json: { mileage: r.return_mileage, fuel: r.return_fuel, notes: r.return_notes } }).then((x) => x.rental));
 
-  if (!r) return <Shell><ErrorBox error={err} /><Loading /></Shell>;
+  if (!r) return (
+    <Shell>
+      {err ? (
+        <div className="space-y-3">
+          <ErrorBox error={err} />
+          <button className="btn-ghost" onClick={load}>ลองใหม่</button>
+        </div>
+      ) : <Loading />}
+    </Shell>
+  );
   const comps = r.comparisons as any[];
   const newOnes = comps.filter((c) => c.is_new_damage);
   const ret = r.reports.return;
@@ -154,7 +166,7 @@ export default function Review() {
                   <td className="td">
                     {a ? <input key={`${a.assessment_id}-${a.adjusted_cost}-${a.estimated_cost}`} className="input w-28 py-1" type="number" min={0}
                       defaultValue={a.adjusted_cost ?? a.estimated_cost} disabled={busy || rejected}
-                      onBlur={(e) => { const v = +e.target.value; if (v !== (a.adjusted_cost ?? a.estimated_cost)) patchAsm(a.assessment_id, { adjusted_cost: v }); }} /> : "-"}
+                      onBlur={(e) => { const v = +e.target.value; if (Number.isFinite(v) && v >= 0 && v !== (a.adjusted_cost ?? a.estimated_cost)) patchAsm(a.assessment_id, { adjusted_cost: v }); }} /> : "-"}
                     {a?.adjusted_cost != null && <div className="text-xs text-slate-400">AI เสนอ {baht(a.estimated_cost)}</div>}
                   </td>
                   <td className="td font-semibold">{a ? baht(a.customer_responsibility) : "-"}</td>
