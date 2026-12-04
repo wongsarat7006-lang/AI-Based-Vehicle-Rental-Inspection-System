@@ -15,6 +15,7 @@ export default function Login() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -62,7 +63,17 @@ export default function Login() {
           </div>
           <ErrorBox error={err} />
           <div><label className="label">อีเมล</label><input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
-          <div><label className="label">รหัสผ่าน</label><input type="password" className="input" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+          <div>
+            <label className="label">รหัสผ่าน</label>
+            <div className="relative">
+              <input type={showPw ? "text" : "password"} className="input" style={{ paddingRight: "2.25rem" }}
+                autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button type="button" onClick={() => setShowPw((s) => !s)} aria-label={showPw ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+                className="absolute inset-y-0 right-2.5 flex items-center text-muted hover:text-brand-700">
+                <Icon name={showPw ? "eyeOff" : "eye"} />
+              </button>
+            </div>
+          </div>
           <button className="btn-primary w-full py-3" disabled={busy}>{busy ? "กำลังเข้าสู่ระบบ…" : "เข้าสู่ระบบ"}</button>
           <p className="text-center text-xs text-muted">ใช้อีเมลและรหัสผ่านที่ได้รับจากผู้ดูแลระบบ</p>
         </form>

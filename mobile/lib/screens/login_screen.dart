@@ -18,6 +18,7 @@ class _LoginScreenState extends State<LoginScreen> {
   late String? _err = widget.expired ? 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' : null;
   String? _serverMsg;
   bool _busy = false;
+  bool _obscurePw = true;
   // ยังไม่เคยตั้งเซิร์ฟเวอร์ (ค่าเริ่มต้นของ emulator) -> เปิดช่องตั้งค่าไว้ให้เลย
   late bool _showServer = apiUrl.contains('10.0.2.2');
 
@@ -84,8 +85,15 @@ class _LoginScreenState extends State<LoginScreen> {
               TextField(controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false,
                   decoration: const InputDecoration(labelText: 'อีเมล', border: OutlineInputBorder())),
               const SizedBox(height: 12),
-              TextField(controller: _pw, obscureText: true, onSubmitted: (_) => _busy ? null : _submit(),
-                  decoration: const InputDecoration(labelText: 'รหัสผ่าน', border: OutlineInputBorder())),
+              TextField(controller: _pw, obscureText: _obscurePw, onSubmitted: (_) => _busy ? null : _submit(),
+                  decoration: InputDecoration(
+                    labelText: 'รหัสผ่าน',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: Icon(_obscurePw ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                      onPressed: () => setState(() => _obscurePw = !_obscurePw),
+                    ),
+                  )),
               if (_err != null)
                 Padding(padding: const EdgeInsets.only(top: 12), child: Text(_err!, style: const TextStyle(color: Colors.red))),
               const SizedBox(height: 20),

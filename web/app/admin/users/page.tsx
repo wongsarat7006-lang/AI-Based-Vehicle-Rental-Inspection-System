@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { api, dt, getUser } from "@/lib/api";
 import { Badge, ErrorBox, PageHead, Shell } from "@/components/ui";
+import { Icon } from "@/components/icons";
 
 /** จัดการบัญชีผู้ดูแลระบบและพนักงานตรวจสภาพ (ปิดบัญชีแทนการลบ เพื่อเก็บประวัติผู้ตรวจ) */
 export default function Users() {
@@ -11,6 +12,7 @@ export default function Users() {
   const [msg, setMsg] = useState<string | null>(null);
   const blank = { name: "", email: "", password: "", role: "staff", employee_id: "", position: "พนักงานตรวจสภาพรถ" };
   const [f, setF] = useState<any>(blank);
+  const [showPw, setShowPw] = useState(false);
   const me = getUser();
 
   const load = useCallback(() => api("/api/users").then(setUs).catch((e) => setErr(e.message)), []);
@@ -63,7 +65,17 @@ export default function Users() {
           <h2 className="font-semibold">เพิ่มผู้ใช้</h2>
           <div><label className="label">ชื่อ-นามสกุล</label><input className="input" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
           <div><label className="label">อีเมล (ใช้เข้าสู่ระบบ)</label><input className="input" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
-          <div><label className="label">รหัสผ่าน (อย่างน้อย 6 ตัว)</label><input className="input" type="password" minLength={6} required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
+          <div>
+            <label className="label">รหัสผ่าน (อย่างน้อย 6 ตัว)</label>
+            <div className="relative">
+              <input className="input" style={{ paddingRight: "2.25rem" }} type={showPw ? "text" : "password"} minLength={6} required
+                value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+              <button type="button" onClick={() => setShowPw((s) => !s)} aria-label={showPw ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+                className="absolute inset-y-0 right-2.5 flex items-center text-muted hover:text-brand-700">
+                <Icon name={showPw ? "eyeOff" : "eye"} />
+              </button>
+            </div>
+          </div>
           <div><label className="label">บทบาท</label>
             <select className="input" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
               <option value="staff">พนักงานตรวจสภาพรถ</option><option value="admin">ผู้ดูแลระบบ</option>

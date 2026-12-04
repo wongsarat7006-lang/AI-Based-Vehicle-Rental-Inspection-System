@@ -35,6 +35,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
   DateTime _last = DateTime.now();
   bool _taking = false;
   String? _err;
+  File? _captured; // ภาพที่ถ่าย/เลือกแล้วแต่ยังไม่กดยืนยัน -- ให้ดูก่อนว่าจะใช้ภาพนี้หรือถ่ายใหม่
 
   static const _stableNeeded = 1200; // ms
   static const _shakeThreshold = 0.35; // m/s^2 (ไม่รวมแรงโน้มถ่วง)
@@ -49,7 +50,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
       _last = now;
       final mag = sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
       setState(() => _stableMs = mag < _shakeThreshold ? _stableMs + dt : 0);
-      if (_auto && _stableMs >= _stableNeeded && !_taking) _take();
+      if (_auto && _captured == null && _stableMs >= _stableNeeded && !_taking) _take();
     });
   }
 
@@ -73,7 +74,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
     _taking = true;
     try {
       final x = await c.takePicture();
-      if (mounted) Navigator.of(context).pop(File(x.path));
+      if (mounted) setState(() { _captured = File(x.path); _taking = false; });
     } catch (e) {
       setState(() => _err = e.toString());
       _taking = false;
@@ -83,7 +84,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
   /// เลือกภาพจากคลังภาพแทนการถ่ายจริง — เฉพาะ debug build เพื่อทดสอบ flow โดยไม่ต้องมีรถจริง
   Future<void> _pickFromGallery() async {
     final x = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (x != null && mounted) Navigator.of(context).pop(File(x.path));
+    if (x != null && mounted) setState(() => _captured = File(x.path));
   }
 
   @override
@@ -95,6 +96,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_captured != null) return _reviewView();
     final progress = (_stableMs / _stableNeeded).clamp(0.0, 1.0);
     return Scaffold(
       backgroundColor: Colors.black,
@@ -157,6 +159,33 @@ class _CaptureScreenState extends State<CaptureScreen> {
                     decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 4), color: Colors.white24)),
               ),
             ]),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  /// ให้ดูภาพที่ถ่าย/เลือกมาก่อนยืนยัน -- กันใช้ภาพผิดตำแหน่ง/เบลอโดยไม่รู้ตัว
+  Widget _reviewView() {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(title: Text('ตรวจสอบภาพ: ${widget.title}'), backgroundColor: Colors.black, foregroundColor: Colors.white),
+      body: Column(children: [
+        Expanded(child: Center(child: InteractiveViewer(child: Image.file(_captured!, fit: BoxFit.contain)))),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            OutlinedButton.icon(
+              icon: const Icon(Icons.replay),
+              label: const Text('ถ่ายใหม่'),
+              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white)),
+              onPressed: () => setState(() => _captured = null),
+            ),
+            FilledButton.icon(
+              icon: const Icon(Icons.check),
+              label: const Text('ใช้ภาพนี้'),
+              onPressed: () => Navigator.of(context).pop(_captured),
+            ),
           ]),
         ),
       ]),
