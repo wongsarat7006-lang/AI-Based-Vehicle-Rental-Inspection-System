@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../main.dart' show brand50, brand600, lineColor;
 import 'jobs_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -77,18 +78,23 @@ class _LoginScreenState extends State<LoginScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(
+                width: 56, height: 56, margin: const EdgeInsets.only(bottom: 18),
+                decoration: BoxDecoration(color: brand600, borderRadius: BorderRadius.circular(16)),
+                child: const Icon(Icons.document_scanner_outlined, color: Colors.white, size: 28),
+              ),
               Text('ระบบตรวจสภาพรถเช่าด้วย AI',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              const Text('สำหรับพนักงานตรวจสภาพรถ'),
-              const SizedBox(height: 24),
+              Text('สำหรับพนักงานตรวจสภาพรถ', style: TextStyle(color: Colors.grey.shade600)),
+              const SizedBox(height: 28),
               TextField(controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false,
-                  decoration: const InputDecoration(labelText: 'อีเมล', border: OutlineInputBorder())),
+                  decoration: const InputDecoration(labelText: 'อีเมล', prefixIcon: Icon(Icons.mail_outline))),
               const SizedBox(height: 12),
               TextField(controller: _pw, obscureText: _obscurePw, onSubmitted: (_) => _busy ? null : _submit(),
                   decoration: InputDecoration(
                     labelText: 'รหัสผ่าน',
-                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       icon: Icon(_obscurePw ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                       onPressed: () => setState(() => _obscurePw = !_obscurePw),
@@ -96,8 +102,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   )),
               if (_err != null)
                 Padding(padding: const EdgeInsets.only(top: 12), child: Text(_err!, style: const TextStyle(color: Colors.red))),
-              const SizedBox(height: 20),
-              FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'กำลังเชื่อมต่อ…' : 'เข้าสู่ระบบ')),
+              const SizedBox(height: 22),
+              SizedBox(height: 50, child: FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'กำลังเชื่อมต่อ…' : 'เข้าสู่ระบบ'))),
               const SizedBox(height: 16),
               TextButton.icon(
                 icon: Icon(_showServer ? Icons.expand_less : Icons.dns_outlined, size: 18),
@@ -106,21 +112,29 @@ class _LoginScreenState extends State<LoginScreen> {
                 onPressed: () => setState(() => _showServer = !_showServer),
               ),
               if (_showServer) ...[
-                TextField(
-                  controller: _server, keyboardType: TextInputType.url, autocorrect: false,
-                  decoration: const InputDecoration(
-                    labelText: 'ที่อยู่เซิร์ฟเวอร์',
-                    hintText: 'https://xxxx.trycloudflare.com',
-                    helperText: 'ใช้ลิงก์เดียวกับที่เปิดหน้าเว็บของระบบ',
-                    border: OutlineInputBorder(),
-                  ),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: brand50, borderRadius: BorderRadius.circular(16), border: Border.all(color: lineColor)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    TextField(
+                      controller: _server, keyboardType: TextInputType.url, autocorrect: false,
+                      decoration: const InputDecoration(
+                        labelText: 'ที่อยู่เซิร์ฟเวอร์', filled: true, fillColor: Colors.white,
+                        hintText: 'https://xxxx.trycloudflare.com',
+                        helperText: 'ใช้ลิงก์เดียวกับที่เปิดหน้าเว็บของระบบ',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton(onPressed: _busy ? null : _test, child: const Text('ทดสอบการเชื่อมต่อ')),
+                    if (_serverMsg != null)
+                      Padding(padding: const EdgeInsets.only(top: 8),
+                          child: Text(_serverMsg!, style: TextStyle(color: Colors.green.shade700))),
+                  ]),
                 ),
-                const SizedBox(height: 8),
-                OutlinedButton(onPressed: _busy ? null : _test, child: const Text('ทดสอบการเชื่อมต่อ')),
-                if (_serverMsg != null)
-                  Padding(padding: const EdgeInsets.only(top: 8),
-                      child: Text(_serverMsg!, style: TextStyle(color: Colors.green.shade700))),
               ],
+              const SizedBox(height: 8),
+              Text('ภาคนิพนธ์ วท.บ. วิทยาการคอมพิวเตอร์ มหาวิทยาลัยพะเยา',
+                  textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade400, fontSize: 11)),
             ]),
           ),
         ),

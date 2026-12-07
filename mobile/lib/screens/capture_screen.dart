@@ -103,39 +103,52 @@ class _CaptureScreenState extends State<CaptureScreen> {
       appBar: AppBar(title: Text('ถ่ายภาพ: ${widget.title}'), backgroundColor: Colors.black, foregroundColor: Colors.white),
       body: Column(children: [
         Expanded(
-          child: Stack(fit: StackFit.expand, children: [
-            if (_cam != null) Center(child: CameraPreview(_cam!)),
-            if (widget.ghostUrl != null)
-              IgnorePointer(child: Opacity(opacity: _opacity, child: Image.network(widget.ghostUrl!, fit: BoxFit.contain))),
-            // กรอบนำทางรูปทรงรถของมุมนี้ กันถ่ายผิดจุด
-            if (_showGuide)
-              IgnorePointer(child: Center(child: AspectRatio(aspectRatio: 4 / 3,
-                  child: SvgPicture.string(guideSvg(widget.angle), fit: BoxFit.contain)))),
-            Positioned(
-              left: 12, right: 12, top: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
-                child: Text(guideTips[widget.angle] ?? 'จัดให้ตัวรถพอดีกับกรอบ',
-                    textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13)),
-              ),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: Stack(fit: StackFit.expand, children: [
+                Container(color: const Color(0xFF0B1220)),
+                if (_cam != null) Center(child: CameraPreview(_cam!)),
+                if (widget.ghostUrl != null)
+                  IgnorePointer(child: Opacity(opacity: _opacity, child: Image.network(widget.ghostUrl!, fit: BoxFit.contain))),
+                // กรอบนำทางรูปทรงรถของมุมนี้ กันถ่ายผิดจุด
+                if (_showGuide)
+                  IgnorePointer(child: Center(child: AspectRatio(aspectRatio: 4 / 3,
+                      child: SvgPicture.string(guideSvg(widget.angle), fit: BoxFit.contain)))),
+                Positioned(
+                  left: 12, right: 12, top: 12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    decoration: BoxDecoration(color: Colors.black.withOpacity(0.55), borderRadius: BorderRadius.circular(999)),
+                    child: Text(guideTips[widget.angle] ?? 'จัดให้ตัวรถพอดีกับกรอบ',
+                        textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+                IgnorePointer(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: progress >= 1 ? const Color(0xFFA3E635) : Colors.white38, width: 2.5),
+                      borderRadius: BorderRadius.circular(18)),
+                  ),
+                ),
+                if (_err != null) Center(child: Padding(padding: const EdgeInsets.all(20),
+                    child: Text(_err!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)))),
+                Positioned(
+                  left: 0, right: 0, bottom: 14,
+                  child: Center(child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(color: Colors.black.withOpacity(0.5), borderRadius: BorderRadius.circular(999)),
+                    child: Text(
+                      _auto ? (progress >= 1 ? 'กำลังถ่าย…' : 'ถือให้นิ่งเพื่อถ่ายอัตโนมัติ ${(progress * 100).round()}%') : 'โหมดกดถ่ายเอง',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                  )),
+                ),
+              ]),
             ),
-            IgnorePointer(
-              child: Container(
-                margin: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  border: Border.all(color: progress >= 1 ? Colors.greenAccent : Colors.white54, width: 2),
-                  borderRadius: BorderRadius.circular(16)),
-              ),
-            ),
-            if (_err != null) Center(child: Text(_err!, style: const TextStyle(color: Colors.white))),
-            Positioned(
-              left: 0, right: 0, bottom: 12,
-              child: Center(child: Text(
-                _auto ? (progress >= 1 ? 'กำลังถ่าย…' : 'ถือให้นิ่งเพื่อถ่ายอัตโนมัติ ${(progress * 100).round()}%') : 'โหมดกดถ่ายเอง',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-            ),
-          ]),
+          ),
         ),
         Padding(
           padding: const EdgeInsets.all(12),
@@ -155,8 +168,15 @@ class _CaptureScreenState extends State<CaptureScreen> {
                     icon: const Icon(Icons.photo_library, color: Colors.white70)),
               GestureDetector(
                 onTap: _take,
-                child: Container(width: 70, height: 70,
-                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 4), color: Colors.white24)),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 72, height: 72,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: progress >= 1 ? const Color(0xFFA3E635) : Colors.white, width: 4),
+                    color: Colors.white24,
+                  ),
+                ),
               ),
             ]),
           ]),

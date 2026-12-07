@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../main.dart' show brand50, brand600, brand700, lineColor;
 import 'capture_screen.dart';
 import 'handover_screen.dart';
 import 'image_detail_screen.dart';
@@ -132,11 +133,37 @@ class _InspectionScreenState extends State<InspectionScreen> {
       body: r == null
           ? Center(child: _err != null ? Text(_err!) : const CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(12), children: [
-              Text('${r['vehicle']['brand']} ${r['vehicle']['model']} · ${r['vehicle']['license_plate']}',
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              LinearProgressIndicator(value: (r['progress'][widget.phase] as int) / 8),
-              if (_err != null) Padding(padding: const EdgeInsets.all(8), child: Text(_err!, style: const TextStyle(color: Colors.red))),
+              Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text('${r['vehicle']['brand']} ${r['vehicle']['model']} · ${r['vehicle']['license_plate']}',
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: brand50, borderRadius: BorderRadius.circular(999)),
+                        child: Text('${r['progress'][widget.phase]}/8 จุด', style: const TextStyle(color: brand700, fontWeight: FontWeight.w700, fontSize: 11)),
+                      ),
+                    ]),
+                    const SizedBox(height: 10),
+                    Row(children: [
+                      for (final a in r['angles'])
+                        Expanded(
+                          child: Container(
+                            height: 6, margin: const EdgeInsets.symmetric(horizontal: 2),
+                            decoration: BoxDecoration(
+                              color: r['images'][widget.phase][a['code']] != null ? brand600 : lineColor,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        ),
+                    ]),
+                  ]),
+                ),
+              ),
+              if (_err != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_err!, style: const TextStyle(color: Colors.red))),
               GridView.count(
                 crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
                 childAspectRatio: 1.05, mainAxisSpacing: 8, crossAxisSpacing: 8,
@@ -174,15 +201,21 @@ class _InspectionScreenState extends State<InspectionScreen> {
           Padding(
             padding: const EdgeInsets.all(6),
             child: Row(children: [
-              Expanded(child: Text(a['label'], style: const TextStyle(fontWeight: FontWeight.w600))),
+              Expanded(child: Text(a['label'], style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
               if (_busy == a['code']) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-              else if (img == null) const Text('จำเป็น', style: TextStyle(color: Colors.red, fontSize: 12))
-              else if (dets > 0 && widget.phase == 'pre') Text('รอยเดิม $dets', style: const TextStyle(color: Colors.orange, fontSize: 12))
-              else const Icon(Icons.check_circle, color: Colors.green, size: 16),
+              else if (img == null) _pill('จำเป็น', Colors.red.shade700, Colors.red.shade50)
+              else if (dets > 0 && widget.phase == 'pre') _pill('รอยเดิม $dets', Colors.orange.shade800, Colors.orange.shade50)
+              else const Icon(Icons.check_circle, color: Colors.green, size: 18),
             ]),
           ),
         ]),
       ),
     );
   }
+
+  Widget _pill(String text, Color fg, Color bg) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+        child: Text(text, style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w700)),
+      );
 }
