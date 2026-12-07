@@ -6,6 +6,7 @@ import { api, baht, dt, SEV_CLS } from "@/lib/api";
 import SignaturePad from "@/components/SignaturePad";
 import CarDiagram from "@/components/CarDiagram";
 import { Badge, BoxImage, ErrorBox, Loading } from "@/components/ui";
+import { Icon } from "@/components/icons";
 
 /** หน้าลูกค้า (มือถือ) — ดูภาพรถ เลือกซื้อความคุ้มครอง เซ็นรับรถ และเปรียบเทียบก่อน-หลังคืนรถแล้วเซ็นคืนรถ */
 export default function CustomerPage() {
@@ -23,12 +24,16 @@ export default function CustomerPage() {
   return (
     <div className="page-bg min-h-screen"><div className="mx-auto max-w-xl space-y-4 p-4 pb-16">
       <header className="card-navy p-6">
-        <div className="text-xs opacity-80">รายงานการตรวจสภาพรถเช่า · สัญญา #{d.rental_id}</div>
-        <div className="mt-1 text-xl font-bold">{d.vehicle.brand} {d.vehicle.model}</div>
-        <div className="text-sm opacity-90">{d.vehicle.license_plate} · สี{d.vehicle.color}</div>
-        <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-          <div><div className="opacity-70">ผู้เช่า</div>{d.customer.name}</div>
-          <div><div className="opacity-70">ระยะเวลาเช่า</div>{dt(d.start_date)} – {dt(d.end_date)}</div>
+        <div className="relative z-10">
+          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px]">
+            <Icon name="sparkle" className="h-3 w-3 text-lime-400" />รายงานการตรวจสภาพด้วย AI · สัญญา #{d.rental_id}
+          </div>
+          <div className="text-xl font-bold">{d.vehicle.brand} {d.vehicle.model}</div>
+          <div className="text-sm opacity-90">{d.vehicle.license_plate} · สี{d.vehicle.color}</div>
+          <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl bg-white/10 p-3 text-xs">
+            <div><div className="opacity-70">ผู้เช่า</div><div className="mt-0.5 font-semibold">{d.customer.name}</div></div>
+            <div><div className="opacity-70">ระยะเวลาเช่า</div><div className="mt-0.5 font-semibold">{dt(d.start_date)} – {dt(d.end_date)}</div></div>
+          </div>
         </div>
       </header>
       <ErrorBox error={err} />
@@ -72,8 +77,11 @@ function PreGallery({ d }: { d: any }) {
   const total = d.angles.reduce((n: number, a: any) => n + (pre[a.code]?.detections.filter((x: any) => !x.is_rejected).length ?? 0), 0);
   return (
     <section className="card p-4">
-      <h2 className="font-semibold text-brand-700">สภาพรถก่อนเช่า</h2>
-      <p className="mb-3 text-xs text-muted">ระบบ AI พบร่องรอยเดิม {total} จุด (กรอบสีเหลือง) ร่องรอยเหล่านี้จะไม่ถูกคิดค่าเสียหายตอนคืนรถ</p>
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold text-brand-700">สภาพรถก่อนเช่า</h2>
+        <span className="chip-ai"><Icon name="sparkle" className="h-3 w-3" />AI ตรวจพบ {total} จุด</span>
+      </div>
+      <p className="mb-3 mt-1 text-xs text-muted">กรอบสีเหลือง = ร่องรอยเดิม ร่องรอยเหล่านี้จะไม่ถูกคิดค่าเสียหายตอนคืนรถ</p>
       <CarDiagram diagram={d.diagram} mode="pickup" onPick={(a) => pre[a] && setOpen(a)} className="mb-4 rounded-xl bg-slate-50 p-3" />
       <div className="grid grid-cols-2 gap-2">
         {d.angles.map((a: any) => {
@@ -116,13 +124,18 @@ function CoverageChooser({ d, token, onDone }: { d: any; token: string; onDone: 
           const sel = d.insurance_decided_at && d.coverage?.coverage_id === c.coverage_id;
           return (
             <button key={c.coverage_id} disabled={!d.can_choose_coverage} onClick={() => choose(c.coverage_id)}
-              className={`w-full rounded-xl border-2 p-3 text-left ${sel ? "border-brand-500 bg-brand-50" : "border-slate-200 bg-white"}`}>
-              <div className="flex items-center justify-between">
-                <span className="font-semibold">{sel ? "✓ " : ""}{c.name}</span>
-                <span className="font-bold text-brand-700">{c.daily_price ? `+${baht(c.daily_price * d.rental_days)}` : "ไม่มีค่าใช้จ่าย"}</span>
+              className={`flex w-full items-start gap-3 rounded-xl border-2 p-3 text-left transition duration-200 ease-snap ${sel ? "border-brand-500 bg-brand-50 shadow-[0_4px_16px_-4px_rgba(28,57,142,.3)]" : "border-slate-200 bg-white hover:border-brand-200"}`}>
+              <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 text-[11px] text-white ${sel ? "border-brand-600 bg-brand-600" : "border-slate-300"}`}>
+                {sel && <Icon name="check" className="h-3 w-3" />}
+              </span>
+              <div className="flex-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold">{c.name}</span>
+                  <span className="font-bold text-brand-700">{c.daily_price ? `+${baht(c.daily_price * d.rental_days)}` : "ไม่มีค่าใช้จ่าย"}</span>
+                </div>
+                <div className="mt-1 text-xs text-muted">{c.type === "none" ? "หากเกิดความเสียหาย ผู้เช่ารับผิดชอบตามจริงทั้งหมด"
+                  : `จ่ายสูงสุดไม่เกิน ${baht(c.excess)} ต่อครั้ง`}{c.daily_price ? ` · ${baht(c.daily_price)}/วัน` : ""}</div>
               </div>
-              <div className="mt-1 text-xs text-muted">{c.type === "none" ? "หากเกิดความเสียหาย ผู้เช่ารับผิดชอบตามจริงทั้งหมด"
-                : `จ่ายสูงสุดไม่เกิน ${baht(c.excess)} ต่อครั้ง`}{c.daily_price ? ` · ${baht(c.daily_price)}/วัน` : ""}</div>
             </button>
           );
         })}
@@ -214,7 +227,7 @@ function SignBlock({ title, text, report, token, onDone, disabledReason }: {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={report.signature.signature_data} alt="" className="h-20 rounded border bg-white" />
         <div className="text-xs text-muted">{report.signature.signer_name} · {dt(report.signature.signed_at)}</div>
-        <a href={report.pdf_url} target="_blank" className="btn-primary w-full">ดาวน์โหลดรายงาน PDF</a>
+        <a href={report.pdf_url} target="_blank" className="btn-primary w-full"><Icon name="doc" className="h-4 w-4" />ดาวน์โหลดรายงาน PDF</a>
       </section>
     );
   }

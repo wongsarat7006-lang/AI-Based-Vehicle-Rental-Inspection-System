@@ -36,9 +36,9 @@ export default function StaffHome() {
       {!data ? <Loading /> : (
         <>
           <div className="mb-4 grid grid-cols-3 gap-3">
-            <Stat label="คิวรอส่งมอบ" value={data.stats.pending_pickup} tone="amber" />
-            <Stat label="รอรับคืน" value={data.stats.awaiting_return} />
-            <Stat label="เสร็จวันนี้" value={data.stats.done_today} tone="green" />
+            <Stat label="คิวรอส่งมอบ" value={data.stats.pending_pickup} tone="amber" icon="camera" />
+            <Stat label="รอรับคืน" value={data.stats.awaiting_return} icon="scan" />
+            <Stat label="เสร็จวันนี้" value={data.stats.done_today} tone="green" icon="check" />
           </div>
           <div className="mb-3 flex flex-col gap-2 sm:flex-row">
             <input className="input rounded-full sm:max-w-xs" placeholder="ค้นหาทะเบียน / ชื่อ / เบอร์โทร / เลขสัญญา" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -64,14 +64,17 @@ function JobCard({ r }: { r: any }) {
     : r.next_action === "review" ? `/staff/rentals/${r.rental_id}/review`
     : `/staff/rentals/${r.rental_id}/capture/pre`;
   return (
-    <div className="card flex flex-col gap-3 p-5 transition hover:-translate-y-0.5 hover:shadow-md">
+    <div className="card card-hover flex flex-col gap-3 p-5">
       <div className="flex items-center justify-between">
         <Badge status={r.status} />
         <span className="text-xs text-slate-400">สัญญา #{r.rental_id}</span>
       </div>
-      <div>
-        <div className="text-lg font-bold text-brand-700">{r.vehicle.brand} {r.vehicle.model}</div>
-        <div className="text-sm text-muted">{r.vehicle.license_plate} · สี{r.vehicle.color}</div>
+      <div className="flex items-center gap-3">
+        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600"><Icon name="car" /></div>
+        <div>
+          <div className="text-lg font-bold leading-tight text-brand-700">{r.vehicle.brand} {r.vehicle.model}</div>
+          <div className="text-sm text-muted">{r.vehicle.license_plate} · สี{r.vehicle.color}</div>
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-2 text-sm">
         <div><div className="label">ผู้เช่า</div>{r.customer.name}<div className="text-xs text-muted">{r.customer.phone}</div></div>

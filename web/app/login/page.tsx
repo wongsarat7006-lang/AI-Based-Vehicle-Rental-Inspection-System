@@ -36,10 +36,10 @@ export default function Login() {
       </header>
       <main className="mx-auto grid max-w-6xl items-center gap-10 px-6 pb-16 pt-6 lg:grid-cols-[1.15fr_1fr] lg:pt-14">
         <section>
-          <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1 text-xs text-muted shadow-sm">
+          <span className="eyebrow">
             <span className="h-1.5 w-1.5 rounded-full bg-ok" />ภาคนิพนธ์ วท.บ. วิทยาการคอมพิวเตอร์ มหาวิทยาลัยพะเยา
           </span>
-          <h1 className="mt-5 text-4xl font-bold leading-tight tracking-tight text-brand-700 sm:text-5xl">
+          <h1 className="mt-5 text-4xl font-bold leading-[1.1] tracking-tight text-brand-700 sm:text-5xl">
             ระบบตรวจสภาพรถเช่า<br />ด้วยปัญญาประดิษฐ์
           </h1>
           <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-muted">
@@ -47,7 +47,7 @@ export default function Login() {
           </p>
           <div className="mt-8 grid gap-3 sm:grid-cols-3">
             {FEATURES.map((f) => (
-              <div key={f.title} className="card p-4">
+              <div key={f.title} className="card card-hover p-4">
                 <div className="mb-2 grid h-9 w-9 place-items-center rounded-xl bg-brand-50 text-brand-600"><Icon name={f.icon} /></div>
                 <div className="text-sm font-semibold text-brand-700">{f.title}</div>
                 <div className="mt-1 text-xs text-muted">{f.text}</div>
@@ -56,7 +56,7 @@ export default function Login() {
           </div>
         </section>
 
-        <form onSubmit={submit} className="card mx-auto w-full max-w-md space-y-4 p-8">
+        <form onSubmit={submit} className="card shadow-glow mx-auto w-full max-w-md space-y-4 p-8">
           <div>
             <h2 className="text-xl font-bold text-brand-700">เข้าสู่ระบบ</h2>
             <p className="text-sm text-muted">สำหรับพนักงานตรวจสภาพและผู้ดูแลระบบ</p>

@@ -8,6 +8,7 @@ import AddDamageModal from "@/components/AddDamageModal";
 import CameraCapture from "@/components/CameraCapture";
 import AngleGuide, { GUIDE_TIPS } from "@/components/AngleGuide";
 import { Badge, BoxImage, ErrorBox, Loading, Shell } from "@/components/ui";
+import { Icon } from "@/components/icons";
 
 /** ย่อภาพจากกล้องมือถือ (บางรุ่น 10–25MB) ให้ด้านยาวไม่เกิน 2560px ก่อนอัปโหลด — เร็วขึ้นบนเน็ตมือถือ
  *  และละเอียดพอสำหรับ AI (โมเดลย่อเหลือ 640px อยู่แล้ว) */
@@ -105,9 +106,15 @@ export default function Capture() {
       </div>
 
       <div className="card mb-4 p-4">
-        <div className="mb-2 flex justify-between text-sm"><span>ถ่ายแล้ว {done}/8 จุด</span>
-          <span className="text-muted">{phase === "post" ? "ใช้ภาพก่อนเช่าเป็น Ghost Overlay ช่วยจัดมุม" : "ระบบตรวจจับร่องรอยเดิมเป็น baseline ทันที"}</span></div>
-        <div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-brand-600 transition-all" style={{ width: `${(done / 8) * 100}%` }} /></div>
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="chip-ai"><Icon name="sparkle" className="h-3 w-3" />ถ่ายแล้ว {done}/8 จุด</span>
+          <span className="text-muted">{phase === "post" ? "ใช้ภาพก่อนเช่าเป็น Ghost Overlay ช่วยจัดมุม" : "ระบบตรวจจับร่องรอยเดิมเป็น baseline ทันที"}</span>
+        </div>
+        <div className="flex gap-1.5">
+          {r.angles.map((a: any) => (
+            <div key={a.code} className={`h-2 flex-1 rounded-full transition-all duration-500 ${imgs[a.code] ? "bg-brand-600" : "bg-slate-100"}`} title={a.label} />
+          ))}
+        </div>
       </div>
       <ErrorBox error={err} />
 
@@ -116,11 +123,11 @@ export default function Capture() {
           const im = imgs[a.code];
           const dets = (im?.detections ?? []) as any[];
           return (
-            <div key={a.code} className="card overflow-hidden">
+            <div key={a.code} className="card card-hover overflow-hidden">
               <div className="flex items-center justify-between px-3 py-2 text-sm font-semibold">
                 {a.label}
-                {!im ? <span className="rounded bg-rose-100 px-1.5 text-xs text-rose-700">จำเป็น</span>
-                  : <span className={`text-xs ${im.quality_score < 0.35 ? "text-rose-600" : "text-emerald-600"}`}>คุณภาพ {(im.quality_score * 100).toFixed(0)}%</span>}
+                {!im ? <span className="chip bg-rose-50 text-rose-700">จำเป็น</span>
+                  : <span className={im.quality_score < 0.35 ? "chip-new" : "chip-ok"}>คุณภาพ {(im.quality_score * 100).toFixed(0)}%</span>}
               </div>
               {im ? (
                 <BoxImage url={im.url} width={im.width} height={im.height} className="mx-3 rounded-lg"
