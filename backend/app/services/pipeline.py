@@ -12,15 +12,38 @@ from ..ai import framing
 from ..ai.alignment import align, image_quality
 from ..ai.detector import Detection, get_detector
 from ..ai.matching import match
-from ..config import DAMAGE_TYPES, SEVERITIES
+from ..config import DAMAGE_TYPES, SEVERITIES, STANDARD_ANGLES
 from . import storage
 
 COLORS = {"scratch": (0, 165, 255), "dent": (255, 128, 0), "crack": (0, 215, 255),
           "glass_shatter": (255, 0, 200), "lamp_broken": (0, 0, 255)}
 
+_ANGLE_LABELS = {a["code"]: a["label"] for a in STANDARD_ANGLES}
+_DUP_DIFF_THRESHOLD = 6.0  # ค่าเฉลี่ยผลต่างพิกเซล (0-255) ของภาพย่อ 32x32 ระดับเทา ต่ำกว่านี้ถือว่าเป็นภาพเดิม
+
 
 def detector_mode() -> str:
     return get_detector().mode
+
+
+def _downsample_gray(img: np.ndarray) -> np.ndarray:
+    return cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (32, 32), interpolation=cv2.INTER_AREA).astype(np.float32)
+
+
+def _find_duplicate_angle(rental: m.Rental, phase: str, angle: str, img: np.ndarray) -> str | None:
+    """เทียบภาพที่เพิ่งถ่ายกับภาพมุมอื่นที่มีอยู่แล้วในรอบตรวจเดียวกัน กันกรณีถ่ายมุมเดิมซ้ำแล้วใส่ผิดมุม
+    (เช่น ถ่ายหน้ารถค้างไว้ แล้วอัปโหลดภาพเดิมซ้ำเข้าช่องท้ายรถ)"""
+    new_small = _downsample_gray(img)
+    for other in rental.images:
+        if other.inspection_type != phase or other.image_type != "original" or other.angle == angle:
+            continue
+        try:
+            other_small = _downsample_gray(storage.load_image(other.image_url))
+        except Exception:
+            continue
+        if float(np.abs(new_small - other_small).mean()) < _DUP_DIFF_THRESHOLD:
+            return other.angle
+    return None
 
 
 # ---------- ขั้นที่ 1: รับภาพแต่ละมุม ----------
@@ -41,6 +64,11 @@ def ingest_image(db: Session, rental: m.Rental, phase: str, angle: str, data: by
         if fr is not None and not fr.ok:
             note = ", ".join([n for n in [note, *fr.notes] if n])
             q = round(q * 0.6, 3)
+        dup_angle = _find_duplicate_angle(rental, phase, angle, img)
+        if dup_angle:
+            dup_label = _ANGLE_LABELS.get(dup_angle, dup_angle)
+            note = ", ".join([n for n in [note, f"ภาพนี้เหมือนกับภาพมุม{dup_label}ที่ถ่ายไว้แล้วมาก ตรวจสอบว่าถ่ายผิดมุมหรือถ่ายซ้ำหรือไม่"] if n])
+            q = round(q * 0.5, 3)
     url = storage.save_image(img, f"rentals/{rental.rental_id}/{phase}")
     rec = m.InspectionImage(rental_id=rental.rental_id, staff_id=staff_id, inspection_type=phase,
                             image_url=url, image_type="original", angle=angle, quality_score=q,

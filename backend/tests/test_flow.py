@@ -183,3 +183,16 @@ def test_framing_rules():
     assert not evaluate("rear", (700, 500, 1000, 700), W, H).ok           # รถเล็กเกินไป
     assert not evaluate("front_left", None, W, H).ok                     # ไม่พบรถ
     assert "แนวนอน" in evaluate("front", (100, 300, 1100, 1200), 1200, 1600).notes[0]
+
+
+def test_framing_redness_catches_front_rear_swap():
+    """สัดส่วนรถ หน้า/หลัง คล้ายกันจนแยกไม่ได้จากกรอบเพียวๆ ต้องใช้สี (ไฟท้ายแดง) มาแยกเพิ่ม"""
+    from app.ai.framing import evaluate
+    W, H = 1600, 1200
+    box = (350, 300, 1250, 950)  # สัดส่วนผ่านเกณฑ์หน้า/หลังทั่วไป
+    assert evaluate("front", box, W, H, redness=0.01).ok                  # หน้ารถ ไม่มีสีแดง: ปกติ
+    r = evaluate("front", box, W, H, redness=0.2)                         # หน้ารถ แต่มีสีแดงเพียบ = ผิด
+    assert not r.ok and any("ด้านหลังแทนที่จะเป็นด้านหน้า" in n for n in r.notes)
+    assert evaluate("rear", box, W, H, redness=0.05).ok                   # ท้ายรถ มีสีแดง: ปกติ
+    r = evaluate("rear", box, W, H, redness=0.0)                          # ท้ายรถ แต่ไม่มีสีแดงเลย = ผิด
+    assert not r.ok and any("ด้านหน้าแทนที่จะเป็นด้านหลัง" in n for n in r.notes)

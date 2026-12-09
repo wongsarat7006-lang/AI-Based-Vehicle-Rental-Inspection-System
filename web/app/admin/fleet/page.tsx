@@ -27,10 +27,10 @@ export default function Fleet() {
       <PageHead title="รถและสัญญาเช่า" sub="จัดการทะเบียนรถ ภาพอ้างอิง และสัญญาเช่าของลูกค้า" actions={<Link href="/admin/calendar" className="btn-ghost">มุมมองปฏิทิน</Link>} />
       <ErrorBox error={err} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="รถทั้งหมด" value={vs.length} sub={`ว่าง ${vs.filter((v) => v.status === "available").length} · เช่า ${vs.filter((v) => v.status === "rented").length}`} />
-        <Stat label="สัญญาที่ดำเนินการ" value={rs.filter((r) => r.status !== "closed").length} />
-        <Stat label="ครบกำหนดคืนวันนี้" value={rs.filter((r) => r.status === "picked_up" && new Date(r.end_date).toDateString() === today).length} tone="amber" />
-        <Stat label="ภาพอ้างอิงครบ 8 มุม" value={`${vs.filter((v) => v.reference_images >= 8).length}/${vs.length}`} tone="green" />
+        <Stat label="รถทั้งหมด" value={vs.length} icon="car" sub={`ว่าง ${vs.filter((v) => v.status === "available").length} · เช่า ${vs.filter((v) => v.status === "rented").length}`} />
+        <Stat label="สัญญาที่ดำเนินการ" value={rs.filter((r) => r.status !== "closed").length} icon="tag" />
+        <Stat label="ครบกำหนดคืนวันนี้" value={rs.filter((r) => r.status === "picked_up" && new Date(r.end_date).toDateString() === today).length} tone="amber" icon="clock" />
+        <Stat label="ภาพอ้างอิงครบ 8 มุม" value={`${vs.filter((v) => v.reference_images >= 8).length}/${vs.length}`} tone="green" icon="camera" />
       </div>
       <div className="mb-3 flex flex-wrap gap-2">
         <div className="seg">

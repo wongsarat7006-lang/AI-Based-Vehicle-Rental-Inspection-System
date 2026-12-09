@@ -38,10 +38,10 @@ export default function Reports() {
       {!rs ? <Loading /> : (
         <>
           <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="สัญญาในเดือน" value={rows.length} />
-            <Stat label="สัญญาที่พบความเสียหาย" value={sum.withDamage} tone="rose" />
-            <Stat label="ค่าเสียหายรวม" value={baht(sum.damage)} tone="amber" />
-            <Stat label="ลูกค้ารับผิดชอบรวม" value={baht(sum.cust)} tone="green" />
+            <Stat label="สัญญาในเดือน" value={rows.length} icon="report" />
+            <Stat label="สัญญาที่พบความเสียหาย" value={sum.withDamage} tone="rose" icon="alert" />
+            <Stat label="ค่าเสียหายรวม" value={baht(sum.damage)} tone="amber" icon="tag" />
+            <Stat label="ลูกค้ารับผิดชอบรวม" value={baht(sum.cust)} tone="green" icon="check" />
           </div>
           <div className="card overflow-x-auto">
             <table className="w-full min-w-[860px]">

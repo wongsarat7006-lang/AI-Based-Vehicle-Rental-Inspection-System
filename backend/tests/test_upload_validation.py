@@ -60,3 +60,18 @@ def test_framing_warning_reaches_upload_response(monkeypatch):
                files={"file": ("x.jpg", _jpg(), "image/jpeg")})
     assert r.status_code == 200, r.text
     assert "รถเล็กเกินไป" in r.json()["quality_note"]
+
+
+def test_duplicate_angle_image_flagged():
+    """อัปโหลดภาพเดิมซ้ำเข้าสองมุมที่ต่างกัน (เช่น ลืมเปลี่ยนตำแหน่งแล้วถ่าย/อัปโหลดซ้ำ) ต้องมี quality_note เตือน"""
+    seed(reset=True)
+    H = _staff_headers()
+    rid = _first_rental_id(H)
+    same_photo = _jpg()
+    r1 = c.post(f"/api/rentals/{rid}/images", headers=H, data={"phase": "pre", "angle": ANGLE_CODES[0]},
+                files={"file": ("a.jpg", same_photo, "image/jpeg")})
+    assert r1.status_code == 200, r1.text
+    r2 = c.post(f"/api/rentals/{rid}/images", headers=H, data={"phase": "pre", "angle": ANGLE_CODES[1]},
+                files={"file": ("b.jpg", same_photo, "image/jpeg")})
+    assert r2.status_code == 200, r2.text
+    assert "เหมือนกับภาพมุม" in r2.json()["quality_note"]
