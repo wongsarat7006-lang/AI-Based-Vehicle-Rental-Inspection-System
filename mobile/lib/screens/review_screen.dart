@@ -160,6 +160,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final aligned = r['images']['aligned'] as Map;
     final withFinds = angles.where((a) => aligned[a['code']] != null && comps.any((c) => c['angle'] == a['code'])).toList();
     final clean = angles.where((a) => aligned[a['code']] != null && !comps.any((c) => c['angle'] == a['code'])).toList();
+    // แผนผังตัวรถ (diagram.new) คือเลขลำดับที่เป็นมาตรฐานของระบบ (ตรงกับรายงาน PDF) — ใช้เลขเดียวกันนี้แทนการนับตำแหน่งเอง
+    final newNo = <int, int>{
+      for (final m in ((r['diagram']?['new'] as List?) ?? const []))
+        (m['comparison_id'] as num).toInt(): (m['no'] as num).toInt(),
+    };
 
     return ListView(padding: const EdgeInsets.all(12), children: [
       Text('${r['vehicle']['brand']} ${r['vehicle']['model']} · ${r['vehicle']['license_plate']}',
@@ -188,7 +193,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         ),
 
       // ส่วนที่ 1–2: ภาพเปรียบเทียบ + รายการความเสียหายของแต่ละมุม
-      for (final a in withFinds) _angleCard(r, a, comps.where((c) => c['angle'] == a['code']).toList(), comps),
+      for (final a in withFinds) _angleCard(r, a, comps.where((c) => c['angle'] == a['code']).toList(), newNo),
       if (clean.isNotEmpty)
         Card(
           child: Padding(
@@ -219,7 +224,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     ]);
   }
 
-  Widget _angleCard(Map r, Map a, List<Map> cs, List<Map> all) {
+  Widget _angleCard(Map r, Map a, List<Map> cs, Map<int, int> newNo) {
     final pre = r['images']['pre'][a['code']];
     final al = r['images']['aligned'][a['code']];
     final score = al['alignment_score'] as num?;
@@ -250,15 +255,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
             for (final c in cs.where((c) => c['post_detection'] != null && c['assessment']?['status'] != 'rejected'))
               Box(c['post_detection']['bbox'],
                   color: c['is_new_damage'] == true ? _newColor : _oldColor,
-                  label: '${c['is_new_damage'] == true ? '#${all.indexOf(c) + 1} ใหม่' : 'เดิม'} ${c['damage_label']}'),
+                  label: '${c['is_new_damage'] == true ? '#${newNo[c['comparison_id']]} ใหม่' : 'เดิม'} ${c['damage_label']}'),
           ]),
-          for (final c in cs) _compTile(c, all.indexOf(c) + 1),
+          for (final c in cs) _compTile(c, newNo[c['comparison_id']]),
         ]),
       ),
     );
   }
 
-  Widget _compTile(Map c, int no) {
+  Widget _compTile(Map c, int? no) {
     final a = c['assessment'] as Map?;
     final isNew = c['is_new_damage'] == true;
     final rejected = a?['status'] == 'rejected';
@@ -276,7 +281,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(
-              child: Text('#$no ${c['damage_label']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+              child: Text(no != null ? '#$no ${c['damage_label']}' : '${c['damage_label']}',
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
             ),
             if (det != null)
               Text('${det['source'] == 'staff' ? 'พนักงานเพิ่ม' : 'AI ${((det['confidence'] as num) * 100).round()}%'}'
