@@ -15,7 +15,7 @@ from .. import models as m
 from ..config import DAMAGE_TYPES, STANDARD_ANGLES, settings
 from ..db import get_db
 from ..security import hash_password, require_admin, require_staff
-from ..services import serialize as ser
+from ..services import availability, serialize as ser
 from ..services.pipeline import detector_mode
 
 router = APIRouter(prefix="/api", tags=["admin"])
@@ -38,6 +38,7 @@ class VehicleIn(BaseModel):
     year: int = Field(ge=1980, le=2100)
     color: str = ""
     status: str = "available"
+    daily_price: float = Field(default=0, ge=0)
 
 
 @router.get("/vehicles")
@@ -139,7 +140,12 @@ def list_rentals(status: str | None = None, q: str | None = None, db: Session = 
 def create_rental(body: RentalIn, db: Session = Depends(get_db), _=Depends(require_staff)):
     if body.end_date <= body.start_date:
         raise HTTPException(400, "วันคืนรถต้องหลังวันรับรถ")
-    db.get(m.Vehicle, body.vehicle_id) or _404()
+    v = db.get(m.Vehicle, body.vehicle_id) or _404()
+    if v.status == "maintenance":
+        raise HTTPException(409, "รถคันนี้อยู่ระหว่างซ่อมบำรุง")
+    conflict = availability.conflicting_rental(db, v.vehicle_id, body.start_date, body.end_date)
+    if conflict:
+        raise HTTPException(409, f"รถคันนี้มีสัญญาเช่า #{conflict.rental_id} ชนช่วงเวลานี้อยู่แล้ว")
     cid = body.customer_id
     if cid is None:
         if body.customer is None:

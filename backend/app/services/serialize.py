@@ -21,7 +21,7 @@ def num(x) -> float:
 
 def vehicle(v: m.Vehicle) -> dict:
     return {"vehicle_id": v.vehicle_id, "license_plate": v.license_plate, "brand": v.brand, "model": v.model,
-            "year": v.year, "color": v.color, "status": v.status, "created_at": v.created_at}
+            "year": v.year, "color": v.color, "status": v.status, "daily_price": num(v.daily_price), "created_at": v.created_at}
 
 
 def customer(c: m.Customer, mask: bool = False) -> dict:

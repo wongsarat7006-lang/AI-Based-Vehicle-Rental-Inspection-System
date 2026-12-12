@@ -1,16 +1,19 @@
-"""หน้าลูกค้า (เข้าผ่านลิงก์ ไม่ต้องมีบัญชี): ดูภาพ, เลือกซื้อความคุ้มครอง, เซ็นรับรถ/คืนรถ"""
+"""หน้าลูกค้า (เข้าผ่านลิงก์ ไม่ต้องมีบัญชี): จองรถ, ดูภาพ, เลือกซื้อความคุ้มครอง, เซ็นรับรถ/คืนรถ"""
 from __future__ import annotations
 
-from datetime import datetime
+import secrets
+from datetime import datetime, timedelta
+from math import ceil
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import models as m
 from ..db import get_db
-from ..services import pipeline, serialize as ser
+from ..services import availability, pipeline, serialize as ser
 from .inspections import archive_pdf, pdf_response
 
 router = APIRouter(prefix="/api/public", tags=["customer"])
@@ -21,6 +24,59 @@ def _by_token(db: Session, token: str) -> m.Rental:
     if not r:
         raise HTTPException(404, "ลิงก์ไม่ถูกต้องหรือหมดอายุ")
     return r
+
+
+# ---------------- จองรถออนไลน์ (ไม่ต้องมีบัญชี) ----------------
+class PublicCustomerIn(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    phone: str = Field(min_length=6, max_length=20)
+    email: str = ""
+    id_card: str = ""
+    driver_license: str = ""
+
+
+class BookingIn(BaseModel):
+    vehicle_id: int
+    start_date: datetime
+    end_date: datetime
+    customer: PublicCustomerIn
+
+
+@router.get("/vehicles")
+def available_vehicles(start_date: datetime, end_date: datetime, db: Session = Depends(get_db)):
+    """รถที่ว่างในช่วงวันที่ที่ลูกค้าเลือก สำหรับหน้าจองออนไลน์"""
+    if end_date <= start_date:
+        raise HTTPException(400, "วันคืนรถต้องหลังวันรับรถ")
+    return [ser.vehicle(v) for v in availability.available_vehicles(db, start_date, end_date)]
+
+
+@router.post("/bookings")
+def create_booking(body: BookingIn, db: Session = Depends(get_db)):
+    """ลูกค้าจองรถเอง: สร้างลูกค้า + สัญญาเช่าสถานะ 'booked' แล้วคืนลิงก์ติดตามสถานะ"""
+    if body.end_date <= body.start_date:
+        raise HTTPException(400, "วันคืนรถต้องหลังวันรับรถ")
+    if body.start_date < datetime.now() - timedelta(minutes=5):
+        raise HTTPException(400, "เลือกวันรับรถล่วงหน้าเท่านั้น")
+    v = db.get(m.Vehicle, body.vehicle_id)
+    if not v:
+        raise HTTPException(404, "ไม่พบรถคันนี้")
+    if v.status == "maintenance":
+        raise HTTPException(409, "รถคันนี้ไม่พร้อมให้เช่าในขณะนี้")
+    if availability.conflicting_rental(db, v.vehicle_id, body.start_date, body.end_date):
+        raise HTTPException(409, "รถคันนี้ถูกจองในช่วงเวลาที่เลือกแล้ว กรุณาเลือกวันอื่นหรือรถคันอื่น")
+    c = m.Customer(**body.customer.model_dump())
+    db.add(c)
+    db.flush()
+    days = max(1, ceil((body.end_date - body.start_date).total_seconds() / 86400))
+    r = m.Rental(vehicle_id=v.vehicle_id, customer_id=c.customer_id, start_date=body.start_date, end_date=body.end_date,
+                 total_price=round(float(v.daily_price) * days, 2), access_token=secrets.token_urlsafe(24))
+    db.add(r)
+    try:
+        db.commit()
+    except IntegrityError as e:
+        db.rollback()
+        raise HTTPException(409, f"ไม่สามารถสร้างการจองได้: {e.orig}")
+    return ser.rental_brief(r)
 
 
 @router.get("/{token}")

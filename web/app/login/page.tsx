@@ -1,6 +1,7 @@
 "use client";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { api, setSession } from "@/lib/api";
 import { ErrorBox } from "@/components/ui";
 import { Icon, Logo } from "@/components/icons";
@@ -45,6 +46,7 @@ export default function Login() {
           <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-muted">
             ตรวจสภาพรถก่อนส่งมอบและหลังคืนรถ เปรียบเทียบภาพด้วย AI ประเมินค่าเสียหาย และให้ลูกค้ายืนยันด้วยลายเซ็นอิเล็กทรอนิกส์ ลดข้อโต้แย้งระหว่างผู้เช่ากับร้านเช่ารถ
           </p>
+          <Link href="/book" className="btn-primary mt-6 inline-flex py-3"><Icon name="car" />ลูกค้าต้องการจองรถ — จองออนไลน์ที่นี่</Link>
           <div className="mt-8 grid gap-3 sm:grid-cols-3">
             {FEATURES.map((f) => (
               <div key={f.title} className="card card-hover p-4">

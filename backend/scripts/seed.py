@@ -64,11 +64,11 @@ def run(reset: bool = False):
         for sev, (lo, hi, desc) in levels.items():
             db.add(m.DamageReference(damage_type=t, severity=sev, price_min=lo, price_max=hi, description=desc))
 
-    cars = [("กข 1234 เชียงราย", "Toyota", "Yaris Ativ", 2023, "ขาว"),
-            ("1กพ 5678 กรุงเทพมหานคร", "Honda", "City", 2022, "เทา"),
-            ("ขค 9012 พะเยา", "Mazda", "2", 2024, "แดง"),
-            ("ฆง 3456 เชียงใหม่", "Toyota", "Corolla Cross", 2023, "ดำ")]
-    vs = [m.Vehicle(license_plate=a, brand=b, model=c, year=d, color=e) for a, b, c, d, e in cars]
+    cars = [("กข 1234 เชียงราย", "Toyota", "Yaris Ativ", 2023, "ขาว", 1200),
+            ("1กพ 5678 กรุงเทพมหานคร", "Honda", "City", 2022, "เทา", 1300),
+            ("ขค 9012 พะเยา", "Mazda", "2", 2024, "แดง", 1100),
+            ("ฆง 3456 เชียงใหม่", "Toyota", "Corolla Cross", 2023, "ดำ", 1800)]
+    vs = [m.Vehicle(license_plate=a, brand=b, model=c, year=d, color=e, daily_price=f) for a, b, c, d, e, f in cars]
     db.add_all(vs)
     custs = [m.Customer(name="วีรกร ทดสอบ", phone="0812345678", email="a@example.com", id_card="1100000000001", driver_license="DL-0001"),
              m.Customer(name="กฤตเมธ ทดสอบ", phone="0898765432", email="b@example.com", id_card="1100000000002", driver_license="DL-0002")]

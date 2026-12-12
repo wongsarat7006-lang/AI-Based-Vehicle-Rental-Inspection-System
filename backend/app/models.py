@@ -59,6 +59,7 @@ class Vehicle(Base):  # D4
     year: Mapped[int] = mapped_column(Integer)
     color: Mapped[str] = mapped_column(String(30), default="")
     status: Mapped[str] = mapped_column(String(20), default="available")  # available|rented|maintenance
+    daily_price: Mapped[float] = mapped_column(Numeric(10, 2), default=0)  # ext: ราคาเช่า/วัน สำหรับหน้าจองออนไลน์
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 

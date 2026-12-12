@@ -54,10 +54,11 @@ CREATE TABLE vehicles (
 	brand VARCHAR(50) NOT NULL, 
 	model VARCHAR(50) NOT NULL, 
 	year INTEGER NOT NULL, 
-	color VARCHAR(30) NOT NULL, 
-	status VARCHAR(20) NOT NULL, 
-	created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
-	PRIMARY KEY (vehicle_id), 
+	color VARCHAR(30) NOT NULL,
+	status VARCHAR(20) NOT NULL,
+	daily_price NUMERIC(10, 2) NOT NULL DEFAULT 0,
+	created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+	PRIMARY KEY (vehicle_id),
 	UNIQUE (license_plate)
 );
 
